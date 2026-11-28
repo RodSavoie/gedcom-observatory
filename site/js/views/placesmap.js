@@ -51,7 +51,7 @@
   // page, and glaciers and ice shelves almost white. These are the colours of the default palette; each design has its own
   // (sea, depth, land and ice in js/designs.js).
   const SEA = '#E3EBF1', DEPTH = '#7F9CB4', LAND_COLOURED = '#E3DCCF', ICE = '#F5F8FA';
-  const ICE_FEATHER = [[5, 0.18], [2.5, 0.36]]; // stroke width in screen pixels and opacity, outside first
+  const ICE_FEATHER = [[30, 0.07], [22.5, 0.12], [15, 0.23], [7.5, 0.43]]; // full stroke width and opacity, outside first
   const DEPTH_OPACITY = 0.05;      // how much colour each step down adds (0 to 1)
   // Relief: soft shadows and highlights on mountains and on the sea floor, as if lit from the north-west (data/map/relief.json,
   // traced from ETOPO1 by tools/build-map-relief.py). Each of the six levels of shadow and four of light adds this much.
@@ -196,7 +196,7 @@
       // Round the projected ice rings once. Keep short segments, gentle turns
       // and clipping edges intact, including where the world wraps.
       function roundedIce(ice) {
-        const icePath = new Path2D(), maxTrim = worldW / 6000, minTrim = maxTrim / 5;
+        const icePath = new Path2D(), maxTrim = worldW / 2600, minTrim = worldW / 30000;
         const [[left, top], [right, bottom]] = sphere;
         const onEdge = (x, y) => Math.min(x - left, right - x, y - top, bottom - y) < 1e-6;
         let ring;
@@ -209,9 +209,9 @@
               const [x, y] = ring[i], [px, py] = ring[(i + n - 1) % n], [nx, ny] = ring[(i + 1) % n];
               const dx = x - px, dy = y - py, ex = nx - x, ey = ny - y;
               const before = Math.hypot(dx, dy), after = Math.hypot(ex, ey);
-              const trim = Math.min(maxTrim, before * 0.22, after * 0.22);
-              const round = n > 3 && trim >= minTrim && !onEdge(x, y)
-                && dx * ex + dy * ey < 0.5 * before * after;
+              const trim = Math.min(maxTrim, before * 0.44, after * 0.44);
+              const round = n >= 3 && trim >= minTrim && !onEdge(x, y)
+                && dx * ex + dy * ey < 0.8 * before * after;
               const startX = round ? x - dx * trim / before : x;
               const startY = round ? y - dy * trim / before : y;
               if (i === 0) icePath.moveTo(startX, startY);
@@ -241,11 +241,11 @@
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
         landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
-        // Feather with narrow concentric strokes under the ice fill. These
-        // stay the same width as you zoom, and the relief still shades the ice.
+        // Feather with translucent strokes under the ice fill. At close
+        // zoom the outer stroke fades 15 screen pixels past the edge.
         if (depth && depth.objects.ice) {
           const ice = once('ice', () => roundedIce(topojson.feature(depth, depth.objects.ice)));
-          for (const [width, strokeAlpha] of ICE_FEATHER) add(ice, { stroke: ICE, strokeAlpha, width, round: true });
+          for (const [width, strokeAlpha] of ICE_FEATHER) add(ice, { stroke: ICE, strokeAlpha, width, round: true, feather: true });
           add(ice, { fill: ICE });
         }
         shading('landShadow', SHADE, RELIEF_LAND_SHADOW, { clip: true }); shading('landLight', '#FFFFFF', RELIEF_LAND_LIGHT, { clip: true });
@@ -287,6 +287,8 @@
       // the canvas, drawn for the transform "now": the sea, then each copy of the world in view
       function paint() {
         const t = now;
+        // Narrow the fade in overview maps so it does not overwhelm small ice caps.
+        const featherScale = Math.min(1, worldW * t.k / 24000);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, under.width, under.height);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -311,7 +313,7 @@
             if (it.fill) { ctx.globalAlpha = it.alpha == null ? 1 : it.alpha; ctx.fillStyle = it.fill; ctx.fill(it.p, it.rule || 'nonzero'); }
             if (it.stroke) {
               ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha; ctx.strokeStyle = it.stroke;
-              ctx.lineWidth = it.width / t.k;
+              ctx.lineWidth = it.width * (it.feather ? featherScale : 1) / t.k;
               ctx.setLineDash(it.dash ? it.dash.map(v => v / t.k) : []);
               ctx.lineCap = ctx.lineJoin = it.round ? 'round' : 'butt';
               if (!it.round) ctx.lineJoin = 'miter';
