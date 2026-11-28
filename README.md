@@ -76,9 +76,11 @@ branch. It uses the existing SiteGround deployment secrets and has two switches:
 
 - **Rebuild the worldwide relief** (about three hours): downloads NOAA's 288 ETOPO 2022 surface GeoTIFFs and
   renders worldwide WebP tiles through zoom 8.
-- **Rebuild the detailed relief**: downloads Copernicus GLO-30 (30 m) for the Acadian regions listed at the top
-  of `tools/build-detail-hillshade.py` (the Maritimes, Gaspé, Îles-de-la-Madeleine and Saint-Pierre-et-Miquelon;
-  western France from Cherbourg to La Rochelle; Acadiana) and renders zoom 9 and 10 there, lit the same way.
+- **Rebuild the detailed relief** (about an hour): downloads Copernicus GLO-30 (30 m) for the regions listed at
+  the top of `tools/build-detail-hillshade.py` and renders zoom 9 and 10 there, lit the same way: the Maritimes,
+  Gaspé, Îles-de-la-Madeleine and Saint-Pierre-et-Miquelon; the St. Lawrence from Montréal to the gulf; the US
+  east coast from Maine to Georgia; the Gulf of Mexico, Acadiana included; the Caribbean islands from the Bahamas
+  and Cuba to Trinidad, Haiti included; the Azores; the United Kingdom; and France with Corsica.
 
 Each part is one versioned PMTiles archive; a part that is not rebuilt keeps its published archive. The run
 verifies HTTP byte ranges at both ends of each new archive before publishing the manifest
@@ -151,7 +153,7 @@ The map wraps around east and west (`WRAP` in the same place), and its
 | Latitude and longitude, every 5° | none: drawn by the page | |
 | Old borders: North America in six eras, 1632–1713, 1713–1763, 1763–1783, 1784–1803, 1803–1867 and 1867–1949 | `history.json` | `tools/build-map-history.js` |
 
-Relief requests only visible WebP tiles. The site has a global overview at zoom levels 0–4 and 15 arc-second detail for the Maritimes at levels 6–8. When the worldwide archive is published, detailed tiles cover the full extent of the Mercator map through zoom level 8, and the detailed archive adds levels 9 and 10, from Copernicus GLO-30, in the Acadian regions. The map zooms in far enough to show level 10. The browser uses the overview or cached tiles while detailed tiles arrive.
+Relief requests only visible WebP tiles. The site has a global overview at zoom levels 0–4 and 15 arc-second detail for the Maritimes at levels 6–8. When the worldwide archive is published, detailed tiles cover the full extent of the Mercator map through zoom level 8, and the detailed archive adds levels 9 and 10, from Copernicus GLO-30, in the regions listed above. The map zooms in far enough to show level 10. The browser uses the overview or cached tiles while detailed tiles arrive.
 For a comparison, append `&relief=legacy` to a map link with `layers=colours,relief`.
 Rebuilding requires NumPy, SciPy, Pillow, a [NOAA ERDDAP world export](https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_60s.html) in NetCDF-3 with stride 5 on both axes, and the N45W060, N45W075, N60W060 and N60W075 [15 arc-second surface GeoTIFFs](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/).
 Run `python tools/build-hillshade-tiles.py --world path/to/world.nc --region path/to/geotiffs` from the checkout.

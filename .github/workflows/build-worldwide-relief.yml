@@ -94,7 +94,7 @@ jobs:
           df -h "$RUNNER_TEMP"
           cd tools
           python build-detail-hillshade.py --glo-cache "$work/glo30" --source-cache "$work/noaa" \
-            --out "$work/$archive" --manifest "$work/detail-blocks.json" --workers 3
+            --out "$work/$archive" --manifest "$work/detail-blocks.json" --workers 4
           df -h "$RUNNER_TEMP"
 
       - name: Write the manifest

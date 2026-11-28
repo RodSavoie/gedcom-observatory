@@ -41,10 +41,21 @@ world = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(world)
 
 # The places drawn in detail: (west, south, east, north) in degrees. Add a line to cover another place.
+# Only blocks with some land are built, so a box can take in open water freely.
 REGIONS = {
     "Maritimes, Gaspé, Îles-de-la-Madeleine, Saint-Pierre-et-Miquelon": (-70.0, 43.0, -55.8, 49.6),
-    "Western France: Cherbourg, Saint-Malo, Belle-Île, Nantes, Poitou, La Rochelle": (-5.3, 45.8, 1.0, 49.8),
-    "Acadiana, Louisiana": (-93.8, 29.0, -89.4, 31.6),
+    "St. Lawrence: Montréal, Trois-Rivières, Bécancour, Nicolet, Québec, the estuary, Anticosti, the North Shore": (-74.6, 45.0, -59.0, 50.6),
+    "US east coast: New England": (-73.8, 40.9, -66.9, 47.5),
+    "US east coast: New York to Virginia": (-78.0, 36.5, -72.0, 41.5),
+    "US east coast: the Carolinas and Georgia": (-82.0, 30.0, -75.4, 36.6),
+    "Gulf of Mexico: Florida to Texas (Acadiana included), Mexico, Yucatán": (-98.5, 17.8, -80.0, 31.6),
+    "Caribbean: Cuba, the Bahamas, Jamaica, Cayman Islands": (-85.2, 17.5, -72.5, 27.4),
+    "Caribbean: Hispaniola (Haiti, Dominican Republic), Puerto Rico, Virgin Islands": (-74.6, 17.4, -64.2, 20.2),
+    "Caribbean: the Lesser Antilles": (-65.0, 11.9, -59.3, 18.6),
+    "Caribbean: Trinidad and Tobago": (-62.0, 10.0, -60.4, 11.4),
+    "Azores": (-31.5, 36.8, -24.8, 39.9),
+    "United Kingdom": (-8.2, 49.8, 1.9, 61.0),
+    "France, with Corsica": (-5.3, 41.3, 9.7, 51.2),
 }
 SAMPLE_REGION = (-64.4, 45.1, -64.3, 45.2)   # Grand-Pré: its block alone
 BLOCK_ZOOM, MIN_ZOOM, MAX_ZOOM = 7, 9, 10
@@ -69,10 +80,11 @@ def glo_name(lon, lat):
 
 
 def fetch_glo(folder, lon, lat):
-    """download one GLO-30 cell and keep only its 2 arc-second grid (.npy, 13 MB instead of about 35 MB, to spare the
-    build machine's disk); a cell with no file is open sea, remembered with an empty .sea marker"""
+    """download one GLO-30 cell and keep only its 2 arc-second grid, in whole quarter-metres, compressed (about 3 MB
+    instead of 35, to spare the build machine's disk; the rounding changes no tile pixel); a cell with no file is
+    open sea, remembered with an empty .sea marker"""
     name = glo_name(lon, lat)
-    path, sea = folder / (name + ".npy"), folder / (name + ".sea")
+    path, sea = folder / (name + ".npz"), folder / (name + ".sea")
     if path.is_file() or sea.is_file() or (folder / (name + ".tif")).is_file():
         return
     temporary = folder / (name + ".part")
@@ -84,8 +96,9 @@ def fetch_glo(folder, lon, lat):
                 if expected and target.tell() != int(expected):
                     raise OSError("Incomplete GLO-30 download")
             heights = read_glo_file(temporary, lon, lat)
-            np.save(folder / (name + ".tmp.npy"), heights)
-            (folder / (name + ".tmp.npy")).replace(path)
+            quarters = np.clip(np.rint(heights * 4), -32768, 32767).astype(np.int16)
+            np.savez_compressed(folder / (name + ".tmp.npz"), z=quarters)
+            (folder / (name + ".tmp.npz")).replace(path)
             temporary.unlink()
             return
         except HTTPError as error:
@@ -135,10 +148,11 @@ def read_glo_file(path, lon, lat):
 
 @lru_cache(maxsize=16)
 def read_glo(folder, lon, lat):
-    """a cell's 2 arc-second grid: from the build's .npy, or from a GeoTIFF put in the cache by hand"""
+    """a cell's 2 arc-second grid: from the build's .npz, or from a GeoTIFF put in the cache by hand"""
     name = glo_name(lon, lat)
-    if (folder / (name + ".npy")).is_file():
-        return np.load(folder / (name + ".npy"))
+    if (folder / (name + ".npz")).is_file():
+        with np.load(folder / (name + ".npz")) as stored:
+            return stored["z"].astype(np.float32) / 4
     if (folder / (name + ".tif")).is_file():
         return read_glo_file(folder / (name + ".tif"), lon, lat)
     return None
@@ -226,7 +240,7 @@ def block_cells(block_x, block_y):
 
 def has_land(glo_folder, block):
     lon, lat = block_samples(*block)
-    return any((glo_folder / (glo_name(x, y) + ".npy")).is_file() or (glo_folder / (glo_name(x, y) + ".tif")).is_file()
+    return any((glo_folder / (glo_name(x, y) + ".npz")).is_file() or (glo_folder / (glo_name(x, y) + ".tif")).is_file()
                for y in range(math.floor(lat[-1]), math.floor(lat[0]) + 1)
                for x in range(math.floor(lon[0]), math.floor(lon[-1]) + 1))
 
