@@ -51,7 +51,7 @@
   // page, and glaciers and ice shelves almost white. These are the colours of the default palette; each design has its own
   // (sea, depth, land and ice in js/designs.js).
   const SEA = '#E3EBF1', DEPTH = '#7F9CB4', LAND_COLOURED = '#E3DCCF', ICE = '#F5F8FA';
-  const ICE_EDGE = 0.25;           // how strongly the ice's edge is drawn (in the deep-water colour), 0 to 1
+  const ICE_FEATHER = [[5, 0.18], [2.5, 0.36]]; // stroke width in screen pixels and opacity, outside first
   const DEPTH_OPACITY = 0.05;      // how much colour each step down adds (0 to 1)
   // Relief: soft shadows and highlights on mountains and on the sea floor, as if lit from the north-west (data/map/relief.json,
   // traced from ETOPO1 by tools/build-map-relief.py). Each of the six levels of shadow and four of light adds this much.
@@ -130,7 +130,7 @@
       const pad = 34;
       if (pts.length) proj.fitExtent([[pad, pad], [W - pad, H - pad - 34]], { type: 'MultiPoint', coordinates: pts });
       if (pts.length < 2 || proj.scale() > 6000) proj.scale(Math.min(proj.scale(), 6000)).center(pts[0] || [0, 0]).translate([W / 2, H / 2]);
-      const path = d3.geoPath(proj);
+      const path = d3.geoPath(proj), sphere = path.bounds({ type: 'Sphere' });
 
       const layers = o.layers || new Set(), coloured = layers.has('colours');
       /* Two layers, one over the other: the canvas ("under"), with the sea, the land and the layers, and over it root, with
@@ -192,6 +192,37 @@
          "from" for what shows only from a zoom. */
       let items = [], landShape = null;
       const shape = d => new Path2D(d || '');
+
+      // Round the projected ice rings once. Keep short segments, gentle turns
+      // and clipping edges intact, including where the world wraps.
+      function roundedIce(ice) {
+        const icePath = new Path2D(), maxTrim = worldW / 6000, minTrim = maxTrim / 5;
+        const [[left, top], [right, bottom]] = sphere;
+        const onEdge = (x, y) => Math.min(x - left, right - x, y - top, bottom - y) < 1e-6;
+        let ring;
+        d3.geoPath(proj, {
+          moveTo(x, y) { ring = [[x, y]]; },
+          lineTo(x, y) { ring.push([x, y]); },
+          closePath() {
+            const n = ring.length;
+            for (let i = 0; i < n; i++) {
+              const [x, y] = ring[i], [px, py] = ring[(i + n - 1) % n], [nx, ny] = ring[(i + 1) % n];
+              const dx = x - px, dy = y - py, ex = nx - x, ey = ny - y;
+              const before = Math.hypot(dx, dy), after = Math.hypot(ex, ey);
+              const trim = Math.min(maxTrim, before * 0.22, after * 0.22);
+              const round = n > 3 && trim >= minTrim && !onEdge(x, y)
+                && dx * ex + dy * ey < 0.5 * before * after;
+              const startX = round ? x - dx * trim / before : x;
+              const startY = round ? y - dy * trim / before : y;
+              if (i === 0) icePath.moveTo(startX, startY);
+              else icePath.lineTo(startX, startY);
+              if (round) icePath.quadraticCurveTo(x, y, x + ex * trim / after, y + ey * trim / after);
+            }
+            icePath.closePath();
+          }
+        })(ice);
+        return icePath;
+      }
       // the land, lakes, rivers and borders, with the layers that are on; worked out again with the finer map once someone zooms in
       function drawBase(w) {
         current = w;
@@ -210,8 +241,13 @@
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
         landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
-        // Ice is a base colour so the relief still shows the shape of the glaciers.
-        if (depth && depth.objects.ice) add(once('ice', () => shape(path(topojson.feature(depth, depth.objects.ice)))), { fill: ICE, stroke: DEPTH, strokeAlpha: ICE_EDGE, width: 0.6 });
+        // Feather with narrow concentric strokes under the ice fill. These
+        // stay the same width as you zoom, and the relief still shades the ice.
+        if (depth && depth.objects.ice) {
+          const ice = once('ice', () => roundedIce(topojson.feature(depth, depth.objects.ice)));
+          for (const [width, strokeAlpha] of ICE_FEATHER) add(ice, { stroke: ICE, strokeAlpha, width, round: true });
+          add(ice, { fill: ICE });
+        }
         shading('landShadow', SHADE, RELIEF_LAND_SHADOW, { clip: true }); shading('landLight', '#FFFFFF', RELIEF_LAND_LIGHT, { clip: true });
         if (drawTiles) items.push({ hillshade: true });
         const hist = era && loaded['history.json'];
@@ -397,7 +433,6 @@
 
       // the map cannot be dragged past the top and bottom of the world (Antarctica stays above the bottom edge); east and west it
       // wraps around
-      const sphere = path.bounds({ type: 'Sphere' });
       // at every step of a drag or zoom: the canvas, the bubbles and the names, once per frame of the screen
       let queued = 0, lastK = null;
       function step() {
