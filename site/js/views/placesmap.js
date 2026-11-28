@@ -51,7 +51,8 @@
   // page, and glaciers and ice shelves almost white. These are the colours of the default palette; each design has its own
   // (sea, depth, land and ice in js/designs.js).
   const SEA = '#E3EBF1', DEPTH = '#7F9CB4', LAND_COLOURED = '#E3DCCF', ICE = '#F5F8FA';
-  const ICE_FEATHER = [[30, 0.07], [22.5, 0.12], [15, 0.23], [7.5, 0.43]]; // full stroke width and opacity, outside first
+  const ICE_FEATHER = [[48, 0.04], [40, 0.10], [32, 0.20], [24, 0.29], [16, 0.48], [8, 0.82]];
+  const ICE_FEATHER_FULL_SCALE = 32000; // screen width of a world copy at full feather
   const DEPTH_OPACITY = 0.05;      // how much colour each step down adds (0 to 1)
   // Relief: soft shadows and highlights on mountains and on the sea floor, as if lit from the north-west (data/map/relief.json,
   // traced from ETOPO1 by tools/build-map-relief.py). Each of the six levels of shadow and four of light adds this much.
@@ -193,36 +194,108 @@
       let items = [], landShape = null;
       const shape = d => new Path2D(d || '');
 
-      // Round the projected ice rings once. Keep short segments, gentle turns
-      // and clipping edges intact, including where the world wraps.
+      // Smooth the projected ice once. Use a separate edge path so artificial
+      // cuts at the world boundary do not produce a fade down the Date Line.
       function roundedIce(ice) {
-        const icePath = new Path2D(), maxTrim = worldW / 2600, minTrim = worldW / 30000;
+        const fill = new Path2D(), edge = new Path2D(), bounds = [];
+        const maxTrim = worldW / 1000, minTrim = worldW / 90000;
         const [[left, top], [right, bottom]] = sphere;
-        const onEdge = (x, y) => Math.min(x - left, right - x, y - top, bottom - y) < 1e-6;
+        // A corner of the viewport can belong to two clipping edges.
+        const clippingEdge = (x, y) => (x <= left + 1e-6 ? 1 : 0) | (x >= right - 1e-6 ? 2 : 0)
+          | (y <= top + 1e-6 ? 4 : 0) | (y >= bottom - 1e-6 ? 8 : 0);
         let ring;
         d3.geoPath(proj, {
           moveTo(x, y) { ring = [[x, y]]; },
           lineTo(x, y) { ring.push([x, y]); },
           closePath() {
+            const boundsOfRing = [[Infinity, Infinity], [-Infinity, -Infinity]];
             const n = ring.length;
+            let first, previous;
             for (let i = 0; i < n; i++) {
               const [x, y] = ring[i], [px, py] = ring[(i + n - 1) % n], [nx, ny] = ring[(i + 1) % n];
               const dx = x - px, dy = y - py, ex = nx - x, ey = ny - y;
               const before = Math.hypot(dx, dy), after = Math.hypot(ex, ey);
-              const trim = Math.min(maxTrim, before * 0.44, after * 0.44);
-              const round = n >= 3 && trim >= minTrim && !onEdge(x, y)
-                && dx * ex + dy * ey < 0.8 * before * after;
-              const startX = round ? x - dx * trim / before : x;
-              const startY = round ? y - dy * trim / before : y;
-              if (i === 0) icePath.moveTo(startX, startY);
-              else icePath.lineTo(startX, startY);
-              if (round) icePath.quadraticCurveTo(x, y, x + ex * trim / after, y + ey * trim / after);
+              const inTrim = Math.min(maxTrim, before * 0.49), outTrim = Math.min(maxTrim, after * 0.49);
+              const cut = clippingEdge(x, y);
+              const round = n >= 3 && !cut && Math.min(inTrim, outTrim) >= minTrim
+                && dx * ex + dy * ey < 0.96 * before * after;
+              const entry = round ? [x - dx * inTrim / before, y - dy * inTrim / before] : [x, y];
+              if (i === 0) {
+                first = { entry, cut };
+                fill.moveTo(...entry);
+                edge.moveTo(...entry);
+              } else {
+                fill.lineTo(...entry);
+                if (cut & previous) edge.moveTo(...entry);
+                else edge.lineTo(...entry);
+              }
+              if (round) {
+                const exitX = x + ex * outTrim / after, exitY = y + ey * outTrim / after;
+                fill.quadraticCurveTo(x, y, exitX, exitY);
+                edge.quadraticCurveTo(x, y, exitX, exitY);
+              }
+              previous = cut;
+              boundsOfRing[0][0] = Math.min(boundsOfRing[0][0], x);
+              boundsOfRing[0][1] = Math.min(boundsOfRing[0][1], y);
+              boundsOfRing[1][0] = Math.max(boundsOfRing[1][0], x);
+              boundsOfRing[1][1] = Math.max(boundsOfRing[1][1], y);
             }
-            icePath.closePath();
+            fill.closePath();
+            if (first && !(first.cut & previous)) edge.lineTo(...first.entry);
+            bounds.push(boundsOfRing);
           }
         })(ice);
-        return icePath;
+        return { fill, edge, bounds };
       }
+
+      // Erase the fade from an ice-only canvas so the real land and sea colours
+      // show through. Keep a CSS-resolution mask per visible world copy and reuse
+      // it when terrain tiles arrive without the camera moving.
+      const iceMasks = new Map();
+      function paintIce(ice, copy, slot) {
+        const left = Math.max(0, Math.round(copy.applyX(x0)));
+        const right = Math.min(W, Math.round(copy.applyX(x0 + worldW)));
+        const width = right - left;
+        if (width <= 0) return;
+        const xMin = copy.invertX(left), xMax = copy.invertX(right);
+        const yMin = copy.invertY(0), yMax = copy.invertY(H);
+        if (!ice.bounds.some(([[x1, y1], [x2, y2]]) => x2 >= xMin && x1 <= xMax && y2 >= yMin && y1 <= yMax)) return;
+
+        let mask = iceMasks.get(slot);
+        if (!mask) {
+          const canvas = document.createElement('canvas');
+          canvas.height = H;
+          mask = { canvas, context: canvas.getContext('2d') };
+          iceMasks.set(slot, mask);
+        }
+        const { canvas, context: ink } = mask;
+        if (mask.x !== copy.x || mask.y !== copy.y || mask.k !== copy.k) {
+          if (canvas.width !== width) canvas.width = width;
+          ink.setTransform(1, 0, 0, 1, 0, 0);
+          ink.clearRect(0, 0, width, H);
+          ink.setTransform(copy.k, 0, 0, copy.k, copy.x - left, copy.y);
+          ink.globalCompositeOperation = 'source-over';
+          ink.globalAlpha = 1;
+          ink.fillStyle = ICE;
+          ink.fill(ice.fill);
+          ink.globalCompositeOperation = 'destination-out';
+          ink.strokeStyle = '#000';
+          ink.lineCap = ink.lineJoin = 'round';
+          const feather = Math.min(1, worldW * copy.k / ICE_FEATHER_FULL_SCALE);
+          for (const [radius, opacity] of ICE_FEATHER) {
+            ink.globalAlpha = opacity;
+            ink.lineWidth = 2 * radius * feather / copy.k;
+            ink.stroke(ice.edge);
+          }
+          Object.assign(mask, { x: copy.x, y: copy.y, k: copy.k });
+        }
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(canvas, left, 0);
+        ctx.restore();
+      }
+
       // the land, lakes, rivers and borders, with the layers that are on; worked out again with the finer map once someone zooms in
       function drawBase(w) {
         current = w;
@@ -241,12 +314,10 @@
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
         landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
-        // Feather with translucent strokes under the ice fill. At close
-        // zoom the outer stroke fades 15 screen pixels past the edge.
+        // Shade the ice with the same terrain as the surrounding land.
         if (depth && depth.objects.ice) {
           const ice = once('ice', () => roundedIce(topojson.feature(depth, depth.objects.ice)));
-          for (const [width, strokeAlpha] of ICE_FEATHER) add(ice, { stroke: ICE, strokeAlpha, width, round: true, feather: true });
-          add(ice, { fill: ICE });
+          items.push({ ice });
         }
         shading('landShadow', SHADE, RELIEF_LAND_SHADOW, { clip: true }); shading('landLight', '#FFFFFF', RELIEF_LAND_LIGHT, { clip: true });
         if (drawTiles) items.push({ hillshade: true });
@@ -287,8 +358,6 @@
       // the canvas, drawn for the transform "now": the sea, then each copy of the world in view
       function paint() {
         const t = now;
-        // Narrow the fade in overview maps so it does not overwhelm small ice caps.
-        const featherScale = Math.min(1, worldW * t.k / 24000);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, under.width, under.height);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -309,11 +378,12 @@
               if (clipped) ctx.restore(); else { ctx.save(); ctx.clip(landShape, 'evenodd'); }
               clipped = !clipped;
             }
+            if (it.ice) paintIce(it.ice, copy, d);
             if (it.hillshade) drawTiles(ctx, x0, W, H, copy);
             if (it.fill) { ctx.globalAlpha = it.alpha == null ? 1 : it.alpha; ctx.fillStyle = it.fill; ctx.fill(it.p, it.rule || 'nonzero'); }
             if (it.stroke) {
               ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha; ctx.strokeStyle = it.stroke;
-              ctx.lineWidth = it.width * (it.feather ? featherScale : 1) / t.k;
+              ctx.lineWidth = it.width / t.k;
               ctx.setLineDash(it.dash ? it.dash.map(v => v / t.k) : []);
               ctx.lineCap = ctx.lineJoin = it.round ? 'round' : 'butt';
               if (!it.round) ctx.lineJoin = 'miter';
