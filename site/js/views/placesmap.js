@@ -259,7 +259,9 @@
         for (const d of COPIES) {
           const off = (n + d) * worldW;
           if (!inView(t, off, 0)) continue;
-          ctx.setTransform(dpr * t.k, 0, 0, dpr * t.k, dpr * (t.x + t.k * off), dpr * t.y);
+          // Use the same transform to find visible relief tiles and draw this world copy.
+          const copy = t.translate(off, 0);
+          ctx.setTransform(dpr * copy.k, 0, 0, dpr * copy.k, dpr * copy.x, dpr * copy.y);
           let clipped = false;
           for (const it of items) {
             if (it.from && t.k < it.from) continue;
@@ -268,7 +270,7 @@
               if (clipped) ctx.restore(); else { ctx.save(); ctx.clip(landShape, 'evenodd'); }
               clipped = !clipped;
             }
-            if (it.hillshade) drawTiles(ctx, x0 + off, W, H, t);
+            if (it.hillshade) drawTiles(ctx, x0, W, H, copy);
             if (it.fill) { ctx.globalAlpha = it.alpha == null ? 1 : it.alpha; ctx.fillStyle = it.fill; ctx.fill(it.p, it.rule || 'nonzero'); }
             if (it.stroke) {
               ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha; ctx.strokeStyle = it.stroke;
