@@ -210,9 +210,10 @@
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
         landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
+        // Ice is a base colour so the relief still shows the shape of the glaciers.
+        if (depth && depth.objects.ice) add(once('ice', () => shape(path(topojson.feature(depth, depth.objects.ice)))), { fill: ICE, stroke: DEPTH, strokeAlpha: ICE_EDGE, width: 0.6 });
         shading('landShadow', SHADE, RELIEF_LAND_SHADOW, { clip: true }); shading('landLight', '#FFFFFF', RELIEF_LAND_LIGHT, { clip: true });
         if (drawTiles) items.push({ hillshade: true });
-        if (depth && depth.objects.ice) add(once('ice', () => shape(path(topojson.feature(depth, depth.objects.ice)))), { fill: ICE, stroke: DEPTH, strokeAlpha: ICE_EDGE, width: 0.6 });
         const hist = era && loaded['history.json'];
         const eraData = hist && hist.eras.find(e => e.id === era);
         let oldMesh = null;
