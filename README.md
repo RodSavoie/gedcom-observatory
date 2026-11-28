@@ -76,7 +76,7 @@ branch. It uses the existing SiteGround deployment secrets and has two switches:
 
 - **Rebuild the worldwide relief** (about three hours): downloads NOAA's 288 ETOPO 2022 surface GeoTIFFs and
   renders worldwide WebP tiles through zoom 8.
-- **Rebuild the detailed relief** (about an hour): downloads Copernicus GLO-30 (30 m) for the regions listed at
+- **Rebuild the detailed relief** (a few minutes for the first regions; perhaps ten for the full list): downloads Copernicus GLO-30 (30 m) for the regions listed at
   the top of `tools/build-detail-hillshade.py` and renders zoom 9 and 10 there, lit the same way: the Maritimes,
   Gaspé, Îles-de-la-Madeleine and Saint-Pierre-et-Miquelon; the St. Lawrence from Montréal to the gulf; the US
   east coast from Maine to Georgia; the Gulf of Mexico, Acadiana included; the Caribbean islands from the Bahamas
