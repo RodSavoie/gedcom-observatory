@@ -119,4 +119,14 @@ jobs:
           curl -fsS --retry 2 --max-time 30 -H 'Cache-Control: no-cache' \
             "https://cognitiveoverload.com/data/map/hillshade-world.json?v=$suffix" > "$work/live-manifest"
           cmp "$work/hillshade-world.json" "$work/live-manifest"
+
+          # Remove older archives now that the manifest points at the new one. The one before it is kept, since
+          # a page opened just before the switch may still be reading it; upload leftovers from failed runs go too.
+          removed=$("${transport[@]}" "$remote" "cd $quoted_directory && ls -1t hillshade-world-v1-*.pmtiles | tail -n +3 \
+            | while read -r f; do rm -f -- \"\$f\" && echo \"\$f\"; done; \
+            find . -maxdepth 1 -name '.*.upload' -mmin +240 -print -delete")
+          if [[ -n "$removed" ]]; then
+            echo "Removed from SiteGround:" >> "$GITHUB_STEP_SUMMARY"
+            echo "$removed" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "Published worldwide relief ($size bytes). Two HTTP range checks passed." >> "$GITHUB_STEP_SUMMARY"

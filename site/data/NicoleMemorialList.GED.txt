@@ -579,7 +579,6 @@
 1 FAMC @F7@
 0 @I55@ INDI
 1 NAME Unknown /Arsement/
-1 _HOME Y
 1 BIRT
 2 DATE ABT 1758
 2 PLAC Isle Saint-Jean, Acadie, Nouvelle-France
@@ -34905,6 +34904,7 @@
 1 FAMC @F682@
 0 @I3300@ INDI
 1 NAME Gabriel /Landry/
+1 _HOME Y
 1 SEX M
 1 BIRT
 2 DATE ABT FEB 1764

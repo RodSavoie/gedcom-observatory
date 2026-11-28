@@ -250,14 +250,50 @@
       }
 
       // Erase the fade from an ice-only canvas so the real land and sea colours
-      // show through. Keep a CSS-resolution mask per visible world copy and reuse
-      // it when terrain tiles arrive without the camera moving.
-      const iceMasks = new Map();
+      // show through. The mask is drawn for one zoom, a little larger than the
+      // frame, and reused: a drag only moves it, a zoom stretches it until the map
+      // has been still for a moment, and terrain tiles arriving reuse it as it is.
+      // It is drawn afresh only when it no longer covers the frame, the zoom has
+      // moved too far, or the map has settled. A drag or zoom no longer redraws the
+      // ice's fill and its six feather strokes at every frame.
+      const ICE_MARGIN = 0.25;      // mask drawn beyond the frame on every side, as a share of the frame's width and height
+      const ICE_STRETCH = 1.25;     // how far a mask may be stretched or shrunk during a zoom before it is drawn again
+      const ICE_SETTLE = 140;       // ms of stillness after a drag or zoom before the ice is drawn again, crisp, for where it is
+      const iceMasks = new Map();   // world copy -> its mask
+      let iceTimer = 0;
+      function settleIce() {
+        clearTimeout(iceTimer);
+        iceTimer = setTimeout(() => { iceTimer = 0; iceMasks.forEach(m => { m.settled = true; }); repaintTiles(); }, ICE_SETTLE);
+      }
+      function renderIce(mask, ice, copy, top, bottom) {
+        const mx = Math.round(W * ICE_MARGIN), my = Math.round(H * ICE_MARGIN);
+        const L = Math.round(Math.max(copy.applyX(x0), -mx)), R = Math.round(Math.min(copy.applyX(x0 + worldW), W + mx));
+        const T = Math.round(Math.max(top, -my)), B = Math.round(Math.min(bottom, H + my));
+        const { canvas, context: ink } = mask;
+        const width = Math.max(1, R - L), height = Math.max(1, B - T);
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        ink.setTransform(1, 0, 0, 1, 0, 0);
+        ink.clearRect(0, 0, width, height);
+        ink.setTransform(copy.k, 0, 0, copy.k, copy.x - L, copy.y - T);
+        ink.globalCompositeOperation = 'source-over';
+        ink.globalAlpha = 1;
+        ink.fillStyle = ICE;
+        ink.fill(ice.fill);
+        ink.globalCompositeOperation = 'destination-out';
+        ink.strokeStyle = '#000';
+        ink.lineCap = ink.lineJoin = 'round';
+        const feather = Math.min(1, worldW * copy.k / ICE_FEATHER_FULL_SCALE);
+        for (const [radius, opacity] of ICE_FEATHER) {
+          ink.globalAlpha = opacity;
+          ink.lineWidth = 2 * radius * feather / copy.k;
+          ink.stroke(ice.edge);
+        }
+        Object.assign(mask, { x: copy.x, y: copy.y, k: copy.k, L, R, T, B, settled: false });
+      }
       function paintIce(ice, copy, slot) {
-        const left = Math.max(0, Math.round(copy.applyX(x0)));
-        const right = Math.min(W, Math.round(copy.applyX(x0 + worldW)));
-        const width = right - left;
-        if (width <= 0) return;
+        const left = Math.max(0, copy.applyX(x0)), right = Math.min(W, copy.applyX(x0 + worldW));
+        if (right - left < 1) return;
         const xMin = copy.invertX(left), xMax = copy.invertX(right);
         const yMin = copy.invertY(0), yMax = copy.invertY(H);
         if (!ice.bounds.some(([[x1, y1], [x2, y2]]) => x2 >= xMin && x1 <= xMax && y2 >= yMin && y1 <= yMax)) return;
@@ -265,35 +301,33 @@
         let mask = iceMasks.get(slot);
         if (!mask) {
           const canvas = document.createElement('canvas');
-          canvas.height = H;
-          mask = { canvas, context: canvas.getContext('2d') };
+          mask = { canvas, context: canvas.getContext('2d'), k: 0 };
           iceMasks.set(slot, mask);
+          // keep masks only for the copies around the one in view (dragging east or west goes on for ever)
+          for (const key of [...iceMasks.keys()]) if (Math.abs(key - slot) > 2) iceMasks.delete(key);
         }
-        const { canvas, context: ink } = mask;
-        if (mask.x !== copy.x || mask.y !== copy.y || mask.k !== copy.k) {
-          if (canvas.width !== width) canvas.width = width;
-          ink.setTransform(1, 0, 0, 1, 0, 0);
-          ink.clearRect(0, 0, width, H);
-          ink.setTransform(copy.k, 0, 0, copy.k, copy.x - left, copy.y);
-          ink.globalCompositeOperation = 'source-over';
-          ink.globalAlpha = 1;
-          ink.fillStyle = ICE;
-          ink.fill(ice.fill);
-          ink.globalCompositeOperation = 'destination-out';
-          ink.strokeStyle = '#000';
-          ink.lineCap = ink.lineJoin = 'round';
-          const feather = Math.min(1, worldW * copy.k / ICE_FEATHER_FULL_SCALE);
-          for (const [radius, opacity] of ICE_FEATHER) {
-            ink.globalAlpha = opacity;
-            ink.lineWidth = 2 * radius * feather / copy.k;
-            ink.stroke(ice.edge);
-          }
-          Object.assign(mask, { x: copy.x, y: copy.y, k: copy.k });
-        }
+        const top = copy.applyY(sphere[0][1]), bottom = copy.applyY(sphere[1][1]);
+        const shown = [Math.max(0, top), Math.min(H, bottom)];
+        // where the stored mask lands on screen for this transform: s is how much it is stretched
+        let s, dx, dy;
+        const place = () => {
+          s = copy.k / mask.k;
+          dx = copy.x + s * (mask.L - mask.x); dy = copy.y + s * (mask.T - mask.y);
+        };
+        const covers = () => dx <= left + 0.5 && dx + s * (mask.R - mask.L) >= right - 0.5
+          && dy <= shown[0] + 0.5 && dy + s * (mask.B - mask.T) >= shown[1] - 0.5;
+        if (mask.k) place();
+        // a mask moved by part of a pixel is very slightly soft: fine while moving, drawn again once still
+        const offPixel = () => s === 1 && (Math.abs(dx - Math.round(dx)) > 0.01 || Math.abs(dy - Math.round(dy)) > 0.01);
+        if (!mask.k || !covers() || s > ICE_STRETCH || s < 1 / ICE_STRETCH || (mask.settled && (s !== 1 || offPixel()))) {
+          renderIce(mask, ice, copy, top, bottom);
+          place();
+        } else if (s !== 1 || offPixel()) settleIce();
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.globalAlpha = ICE_OPACITY;
-        ctx.drawImage(canvas, left, 0);
+        if (s === 1) ctx.drawImage(mask.canvas, dx, dy);
+        else ctx.drawImage(mask.canvas, dx, dy, s * (mask.R - mask.L), s * (mask.B - mask.T));
         ctx.restore();
       }
 
@@ -380,8 +414,8 @@
               if (clipped) ctx.restore(); else { ctx.save(); ctx.clip(landShape, 'evenodd'); }
               clipped = !clipped;
             }
-            if (it.ice) paintIce(it.ice, copy, d);
-            if (it.hillshade) drawTiles(ctx, x0, W, H, copy);
+            if (it.ice) paintIce(it.ice, copy, n + d);   // keyed by the world copy itself, so a mask survives the map wrapping
+            if (it.hillshade) drawTiles(ctx, x0, W, H, copy, dpr);
             if (it.fill) { ctx.globalAlpha = it.alpha == null ? 1 : it.alpha; ctx.fillStyle = it.fill; ctx.fill(it.p, it.rule || 'nonzero'); }
             if (it.stroke) {
               ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha; ctx.strokeStyle = it.stroke;

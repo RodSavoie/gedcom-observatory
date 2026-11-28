@@ -75,7 +75,8 @@ After the site code has deployed, run **Actions → Build and publish worldwide 
 on the `main` branch. It uses the existing SiteGround deployment secrets. The workflow downloads NOAA's
 288 ETOPO 2022 surface GeoTIFFs, renders worldwide WebP tiles through zoom 8 and publishes one versioned
 PMTiles archive. It verifies HTTP byte ranges at both ends of the archive before publishing the
-manifest that turns on worldwide detail. The archive lives on SiteGround outside Git.
+manifest that turns on worldwide detail. The archive lives on SiteGround outside Git. Once the new archive
+is live, the run deletes older ones, keeping the one before it for pages opened just before the switch.
 
 For a local build, use Python 3.14 and install `numpy scipy Pillow pmtiles==3.8.1`. From the checkout run
 `python tools/build-global-hillshade.py --source-cache path/to/noaa --out path/to/world.pmtiles`.

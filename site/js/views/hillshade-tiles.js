@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   const FO = window.FO;
-  const SIZE = 256, CACHE_LIMIT = 96;
+  const SIZE = 256;
+  // decoded tiles kept; raised to fit the screen, since a high-resolution screen shows about four times as many
+  let cacheLimit = 96;
   const DATA = 'data/map/';
   const FOLDER = 'hillshade-v1/';
   const ROOT = DATA + FOLDER;
@@ -53,7 +55,7 @@
     const image = new Image();
     entry = { image: null, waiting: new Set([ready]), failed: 0 };
     cache.set(key, entry);
-    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+    if (cache.size > cacheLimit) cache.delete(cache.keys().next().value);
     image.decoding = 'async';
     let objectUrl;
     function release() {
@@ -97,8 +99,10 @@
       return bounds && x >= bounds[0] && y >= bounds[1] && x < bounds[2] && y < bounds[3];
     }
 
-    return function paint(ctx, west, width, height, transform) {
-      const zoom = Math.round(Math.log2(worldWidth * transform.k / SIZE));
+    // density: canvas pixels per screen pixel (the map's capped devicePixelRatio), so tiles are chosen for the pixels
+    // actually drawn and stay sharp on high-resolution screens
+    return function paint(ctx, west, width, height, transform, density = 1) {
+      const zoom = Math.round(Math.log2(worldWidth * transform.k * density / SIZE));
       if (zoom > globalMax && !requested) {
         requested = true;
         loadWorld(globalMax).then(source => { if (source) { world = source; ready(); } });
@@ -109,6 +113,8 @@
       const right = Math.min(count, Math.ceil((transform.invertX(width) - west) / edge));
       const top = Math.max(0, Math.floor((transform.invertY(0) - north) / edge));
       const bottom = Math.min(count, Math.ceil((transform.invertY(height) - north) / edge));
+      // room for every visible tile, a coarser one behind each while it loads, and the copies either side
+      cacheLimit = Math.max(cacheLimit, 2 * (right - left) * (bottom - top) + 32);
       ctx.globalAlpha = 1;
       for (let y = top; y < bottom; y++) {
         for (let x = left; x < right; x++) {
