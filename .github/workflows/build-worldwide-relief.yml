@@ -97,35 +97,10 @@ jobs:
             --out "$work/$archive" --manifest "$work/detail-blocks.json" --workers 4
           df -h "$RUNNER_TEMP"
 
-      - name: Write the manifest
+      - name: Publish the archives and check HTTP ranges
         env:
           WORLD: ${{ inputs.world }}
           DETAIL: ${{ inputs.detail }}
-        run: |
-          work="$RUNNER_TEMP/worldwide-relief"
-          suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          # what is published now, for the part that is not rebuilt
-          curl -fsS --retry 2 --max-time 30 -H 'Cache-Control: no-cache' \
-            "https://cognitiveoverload.com/data/map/hillshade-world.json?v=$suffix" > "$work/live-manifest-before" || echo '{}' > "$work/live-manifest-before"
-          python - "$work" "$suffix" <<'PY'
-          import json, os, sys
-          work, suffix = sys.argv[1], sys.argv[2]
-          live = json.load(open(f"{work}/live-manifest-before"))
-          manifest = {}
-          if os.environ["WORLD"] == "true":
-              manifest["archive"] = f"hillshade-world-v1-{suffix}.pmtiles"
-          elif live.get("archive"):
-              manifest["archive"] = live["archive"]
-          if os.environ["DETAIL"] == "true" and os.path.exists(f"{work}/hillshade-detail-v1-{suffix}.pmtiles"):
-              manifest["detail"] = {"archive": f"hillshade-detail-v1-{suffix}.pmtiles", **json.load(open(f"{work}/detail-blocks.json"))}
-          elif live.get("detail"):
-              manifest["detail"] = live["detail"]
-          json.dump(manifest, open(f"{work}/hillshade-world.json", "w"), separators=(",", ":"))
-          print(json.dumps({k: (v if k == "archive" else v["archive"]) for k, v in manifest.items()}))
-          PY
-
-      - name: Publish the archives and check HTTP ranges
-        env:
           HOST: ${{ secrets.SITEGROUND_HOST }}
           SG_USER: ${{ secrets.SITEGROUND_USER }}
           KEY: ${{ secrets.SITEGROUND_SSH_KEY }}
@@ -145,11 +120,41 @@ jobs:
           printf -v rsync_shell '%q ' "${transport[@]}"
           "${transport[@]}" "$remote" "test -d $quoted_directory"
 
+          # The manifest: the new archives, and the published ones for any part not rebuilt. What is published is read
+          # over SSH, not from the website, whose bot protection can answer GitHub's machines with a challenge page.
+          "${transport[@]}" "$remote" "cat $quoted_directory/hillshade-world.json 2>/dev/null || true" > "$work/live-manifest-before"
+          python - "$work" "$suffix" <<'PY'
+          import json, os, sys
+          work, suffix = sys.argv[1], sys.argv[2]
+          text = open(f"{work}/live-manifest-before").read().strip()
+          live = json.loads(text) if text else {}
+          manifest = {}
+          if os.environ["WORLD"] == "true":
+              manifest["archive"] = f"hillshade-world-v1-{suffix}.pmtiles"
+          elif live.get("archive"):
+              manifest["archive"] = live["archive"]
+          if os.environ["DETAIL"] == "true" and os.path.exists(f"{work}/hillshade-detail-v1-{suffix}.pmtiles"):
+              manifest["detail"] = {"archive": f"hillshade-detail-v1-{suffix}.pmtiles", **json.load(open(f"{work}/detail-blocks.json"))}
+          elif live.get("detail"):
+              manifest["detail"] = live["detail"]
+          if "archive" not in manifest:
+              sys.exit("No worldwide relief to publish: none was built and none is published. Run again with the worldwide relief ticked.")
+          if not any(os.path.exists(f"{work}/hillshade-{kind}-v1-{suffix}.pmtiles") for kind in ("world", "detail")):
+              sys.exit("Nothing new to publish (the detailed relief did not build; see that step's log).")
+          json.dump(manifest, open(f"{work}/hillshade-world.json", "w"), separators=(",", ":"))
+          print(json.dumps({k: (v if k == "archive" else v["archive"]) for k, v in manifest.items()}))
+          PY
+
+          # Browsers read the archives in pieces (HTTP ranges); check that the website serves them that way.
           check_range() {
-            status=$(curl -fsS --retry 2 --retry-delay 2 --max-time 45 \
-              --max-filesize "$3" --range "$2" --output "$work/range" --write-out '%{http_code}' "$1")
+            status=$(curl -sS --retry 3 --retry-delay 5 --retry-all-errors --max-time 45 \
+              --range "$2" --output "$work/range" --write-out '%{http_code}' "$1") || status=000
             if [[ "$status" != 206 ]] || ! cmp -s "$work/range" "$4"; then
-              echo "::error::SiteGround did not serve the requested PMTiles range of $1"
+              if [[ "$status" == 202 || "$status" == 403 ]] || grep -qi '<html' "$work/range" 2>/dev/null; then
+                echo "::error::The website answered $1 with a page instead of the file (HTTP $status), probably SiteGround's bot protection. Nothing was switched over; run the workflow again later."
+              else
+                echo "::error::SiteGround did not serve the requested PMTiles range of $1 (HTTP $status)"
+              fi
               return 1
             fi
           }
@@ -171,20 +176,17 @@ jobs:
             "$work/pmtiles-4.5.0.js" "$remote:$directory/.pmtiles-$suffix.upload"
           "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .pmtiles-$suffix.upload pmtiles-4.5.0.js"
 
-          curl -fsS --retry 2 --max-time 30 "https://cognitiveoverload.com/data/map/pmtiles-4.5.0.js" > "$work/live-client"
-          cmp "$work/pmtiles-4.5.0.js" "$work/live-client"
+          [[ "$("${transport[@]}" "$remote" "sha256sum $quoted_directory/pmtiles-4.5.0.js" | cut -d' ' -f1)" == "$(sha256sum "$work/pmtiles-4.5.0.js" | cut -d' ' -f1)" ]]
 
           rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
             "$work/hillshade-world.json" "$remote:$directory/.hillshade-world-$suffix.upload"
           "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .hillshade-world-$suffix.upload hillshade-world.json"
-          curl -fsS --retry 2 --max-time 30 -H 'Cache-Control: no-cache' \
-            "https://cognitiveoverload.com/data/map/hillshade-world.json?v=$suffix" > "$work/live-manifest"
-          cmp "$work/hillshade-world.json" "$work/live-manifest"
+          [[ "$("${transport[@]}" "$remote" "sha256sum $quoted_directory/hillshade-world.json" | cut -d' ' -f1)" == "$(sha256sum "$work/hillshade-world.json" | cut -d' ' -f1)" ]]
 
-          # Remove older archives now that the manifest points at the new one. The one before it is kept, since
+          # Remove older archives (by run number, newest first) now that the manifest points at the new one. The one before it is kept, since
           # a page opened just before the switch may still be reading it; upload leftovers from failed runs go too.
           removed=$("${transport[@]}" "$remote" "cd $quoted_directory && for kind in world detail; do \
-              ls -1t hillshade-\$kind-v1-*.pmtiles 2>/dev/null | tail -n +3 \
+              ls hillshade-\$kind-v1-*.pmtiles 2>/dev/null | sort -t- -k4,4nr -k5,5nr | tail -n +3 \
               | while read -r f; do rm -f -- \"\$f\" && echo \"\$f\"; done; done; \
             find . -maxdepth 1 -name '.*.upload' -mmin +240 -print -delete")
           if [[ -n "$removed" ]]; then
