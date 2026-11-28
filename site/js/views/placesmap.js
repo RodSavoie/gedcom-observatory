@@ -51,6 +51,7 @@
   // page, and glaciers and ice shelves almost white. These are the colours of the default palette; each design has its own
   // (sea, depth, land and ice in js/designs.js).
   const SEA = '#E3EBF1', DEPTH = '#7F9CB4', LAND_COLOURED = '#E3DCCF', ICE = '#F5F8FA';
+  const ICE_OPACITY = 0.70;        // leave some of the underlying map colour visible through the ice
   const ICE_FEATHER = [[48, 0.04], [40, 0.10], [32, 0.20], [24, 0.29], [16, 0.48], [8, 0.82]];
   const ICE_FEATHER_FULL_SCALE = 32000; // screen width of a world copy at full feather
   const DEPTH_OPACITY = 0.05;      // how much colour each step down adds (0 to 1)
@@ -291,7 +292,7 @@
         }
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = ICE_OPACITY;
         ctx.drawImage(canvas, left, 0);
         ctx.restore();
       }
@@ -316,7 +317,8 @@
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
         // Shade the ice with the same terrain as the surrounding land.
         if (depth && depth.objects.ice) {
-          const ice = once('ice', () => roundedIce(topojson.feature(depth, depth.objects.ice)));
+          // Merge adjoining polygons before feathering so only real ice edges fade.
+          const ice = once('ice', () => roundedIce(topojson.merge(depth, depth.objects.ice.geometries)));
           items.push({ ice });
         }
         shading('landShadow', SHADE, RELIEF_LAND_SHADOW, { clip: true }); shading('landLight', '#FFFFFF', RELIEF_LAND_LIGHT, { clip: true });
