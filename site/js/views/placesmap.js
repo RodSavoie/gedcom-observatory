@@ -579,16 +579,27 @@
         const source = drawTiles ? T('Relief: NOAA NCEI ETOPO 2022; Copernicus DEM, © DLR e.V. and Airbus Defence and Space GmbH, provided under COPERNICUS by the EU and ESA.')
           : legacyRelief && loaded['relief.json'] ? T('Relief: ETOPO1 (NOAA), via Fatiando a Terra (CC BY 4.0).') : '';
         const base = T('Map: Natural Earth. Places: GeoNames (CC BY 4.0), Natural Resources Canada, INSEE.');
-        credit.textContent = base + (source && W >= 600 ? ' ' + source : '');
-        if (source && W < 600) {
-          const line = svg('tspan', { x: 12, dy: 13 });
-          line.textContent = source;
-          credit.append(line);
+        // the relief's sources (with the Copernicus notice its licence asks for) go on lines of their own, wrapped so
+        // they stay clear of the legend at the top right
+        credit.textContent = base;
+        if (source) {
+          const room = Math.max(200, W - 190);
+          let line = null;
+          for (const word of source.split(' ')) {
+            const before = line ? line.textContent : '';
+            if (line) line.textContent = before + ' ' + word;
+            if (!line || (credit.isConnected && line.getComputedTextLength() > room)) {
+              if (line) line.textContent = before;
+              line = svg('tspan', { x: 12, dy: 13 });
+              line.textContent = word;
+              credit.append(line);
+            }
+          }
         }
       }
       credit = svg('text', { x: 12, y: 18, style: 'font-size:10.5px;fill:#7C8088;paint-order:stroke;stroke:#F7F4EE;stroke-width:3px;stroke-linejoin:round' });
-      updateCredit();
       root.append(credit);
+      updateCredit();
       root.append(svg('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 4, fill: 'none', stroke: FRAME, 'stroke-opacity': FRAME_OPACITY, 'pointer-events': 'none' }));
 
       const placed = ppl.length - missing - atRegion - atSea;
