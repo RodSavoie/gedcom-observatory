@@ -69,12 +69,13 @@ def glo_name(lon, lat):
 
 
 def fetch_glo(folder, lon, lat):
-    """download one GLO-30 cell; a cell with no file is open sea, remembered with an empty .sea marker"""
+    """download one GLO-30 cell and keep only its 2 arc-second grid (.npy, 13 MB instead of about 35 MB, to spare the
+    build machine's disk); a cell with no file is open sea, remembered with an empty .sea marker"""
     name = glo_name(lon, lat)
-    path, sea = folder / (name + ".tif"), folder / (name + ".sea")
-    if path.is_file() or sea.is_file():
+    path, sea = folder / (name + ".npy"), folder / (name + ".sea")
+    if path.is_file() or sea.is_file() or (folder / (name + ".tif")).is_file():
         return
-    temporary = path.with_suffix(".part")
+    temporary = folder / (name + ".part")
     for attempt in range(3):
         try:
             with urlopen(GLO_URL.format(name), timeout=120) as response, temporary.open("wb") as target:
@@ -82,8 +83,10 @@ def fetch_glo(folder, lon, lat):
                 expected = response.headers.get("Content-Length")
                 if expected and target.tell() != int(expected):
                     raise OSError("Incomplete GLO-30 download")
-            read_glo_file(temporary, lon, lat)
-            temporary.replace(path)
+            heights = read_glo_file(temporary, lon, lat)
+            np.save(folder / (name + ".tmp.npy"), heights)
+            (folder / (name + ".tmp.npy")).replace(path)
+            temporary.unlink()
             return
         except HTTPError as error:
             temporary.unlink(missing_ok=True)
@@ -100,27 +103,45 @@ def fetch_glo(folder, lon, lat):
 
 
 def read_glo_file(path, lon, lat):
-    """GLO-30 heights for one cell at 2 arc-seconds, north row first, checked against its geotags"""
+    """GLO-30 heights for one cell at 2 arc-seconds (1800 x 1800), north row first, checked against its geotags.
+    North of 50 degrees the files have fewer columns (2400 between 50 and 60), each covering more longitude; their
+    rows are averaged in pairs and their columns are resampled by area to the same 2 arc-second grid."""
     with tifffile.TiffFile(path) as tif:
         page = tif.pages[0]
         scale = page.tags["ModelPixelScaleTag"].value
         tie = page.tags["ModelTiepointTag"].value
         z = page.asarray().astype(np.float32)
-    step = 1 / GLO_CELLS
-    if z.shape != (GLO_CELLS, GLO_CELLS) or not (math.isclose(scale[0], step) and math.isclose(scale[1], step)):
+    rows, columns = z.shape
+    if rows != GLO_CELLS or columns not in (3600, 2400, 1800, 1200) or not (
+            math.isclose(scale[1], 1 / GLO_CELLS) and math.isclose(scale[0], 1 / columns)):
         raise ValueError(f"Unexpected GLO-30 layout in {path.name}: {z.shape}, {scale[:2]}")
     # The tie point is the north-west corner of the cell, give or take half a sample (the files mark their
-    # samples as points). Either way the 3600 samples run from the corner, one arc-second apart.
-    if abs(tie[3] - lon) > step or abs(tie[4] - (lat + 1)) > step:
+    # samples as points). Either way the samples run from the corner, evenly spaced.
+    if abs(tie[3] - lon) > 1 / columns or abs(tie[4] - (lat + 1)) > 1 / GLO_CELLS:
         raise ValueError(f"Unexpected GLO-30 position in {path.name}: {tie[3:5]}")
     z[~np.isfinite(z)] = 0
-    return z.reshape(GLO_CELLS // 2, 2, GLO_CELLS // 2, 2).mean(axis=(1, 3))
+    z = z.reshape(GLO_CELLS // 2, 2, columns).mean(axis=1)
+    out = GLO_CELLS // 2
+    if columns == 2 * out:
+        return z.reshape(out, out, 2).mean(axis=2)
+    # area-weighted resampling along each row: the running total of heights, read at the new cell edges
+    total = np.concatenate([np.zeros((z.shape[0], 1), np.float64), np.cumsum(z, axis=1, dtype=np.float64)], axis=1)
+    edges = np.arange(out + 1) * (columns / out)
+    whole = np.minimum(np.floor(edges).astype(int), columns - 1)
+    part = edges - whole
+    at_edges = total[:, whole] + part * (total[:, whole + 1] - total[:, whole])
+    return (np.diff(at_edges, axis=1) * (out / columns)).astype(np.float32)
 
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=16)
 def read_glo(folder, lon, lat):
-    path = folder / (glo_name(lon, lat) + ".tif")
-    return read_glo_file(path, lon, lat) if path.is_file() else None
+    """a cell's 2 arc-second grid: from the build's .npy, or from a GeoTIFF put in the cache by hand"""
+    name = glo_name(lon, lat)
+    if (folder / (name + ".npy")).is_file():
+        return np.load(folder / (name + ".npy"))
+    if (folder / (name + ".tif")).is_file():
+        return read_glo_file(folder / (name + ".tif"), lon, lat)
+    return None
 
 
 def block_samples(block_x, block_y):
@@ -205,7 +226,7 @@ def block_cells(block_x, block_y):
 
 def has_land(glo_folder, block):
     lon, lat = block_samples(*block)
-    return any((glo_folder / (glo_name(x, y) + ".tif")).is_file()
+    return any((glo_folder / (glo_name(x, y) + ".npy")).is_file() or (glo_folder / (glo_name(x, y) + ".tif")).is_file()
                for y in range(math.floor(lat[-1]), math.floor(lat[0]) + 1)
                for x in range(math.floor(lon[0]), math.floor(lon[-1]) + 1))
 

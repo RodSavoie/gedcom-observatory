@@ -80,15 +80,22 @@ jobs:
           work="$RUNNER_TEMP/worldwide-relief"
           archive="hillshade-world-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
           python tools/build-global-hillshade.py --source-cache "$work/noaa" --out "$work/$archive"
+          df -h "$RUNNER_TEMP"
 
+      # A failure here does not hold back the worldwide relief: it is published, the published detail is kept, and the
+      # run is marked failed at the end.
       - name: Build the detailed WebP archive
+        id: detail
         if: ${{ inputs.detail }}
+        continue-on-error: true
         run: |
           work="$RUNNER_TEMP/worldwide-relief"
           archive="hillshade-detail-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
+          df -h "$RUNNER_TEMP"
           cd tools
           python build-detail-hillshade.py --glo-cache "$work/glo30" --source-cache "$work/noaa" \
             --out "$work/$archive" --manifest "$work/detail-blocks.json" --workers 3
+          df -h "$RUNNER_TEMP"
 
       - name: Write the manifest
         env:
@@ -109,7 +116,7 @@ jobs:
               manifest["archive"] = f"hillshade-world-v1-{suffix}.pmtiles"
           elif live.get("archive"):
               manifest["archive"] = live["archive"]
-          if os.environ["DETAIL"] == "true":
+          if os.environ["DETAIL"] == "true" and os.path.exists(f"{work}/hillshade-detail-v1-{suffix}.pmtiles"):
               manifest["detail"] = {"archive": f"hillshade-detail-v1-{suffix}.pmtiles", **json.load(open(f"{work}/detail-blocks.json"))}
           elif live.get("detail"):
               manifest["detail"] = live["detail"]
@@ -185,3 +192,9 @@ jobs:
             echo "$removed" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
           fi
           printf 'Published %s. HTTP range checks passed.\n' "${published[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report a failed detailed relief
+        if: ${{ steps.detail.outcome == 'failure' }}
+        run: |
+          echo "::error::The detailed relief could not be built (see that step's log); the published detailed relief, if any, was kept"
+          exit 1
