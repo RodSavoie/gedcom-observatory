@@ -556,7 +556,9 @@
         labels(t); ui.untip();
       }
       // zoomed out, the world fills the frame from top to bottom and goes no smaller (east and west it wraps)
-      const zoom = d3.zoom().scaleExtent([WRAP ? Math.min(1, H / (sphere[1][1] - sphere[0][1])) : 0.5, 80]).extent([[0, 0], [W, H]])
+      // zoomed in, at least 80 times the first view, and far enough for the finest relief tiles (level 10) to show
+      const deepest = Math.max(80, 2 ** 10.5 * 256 / worldW);
+      const zoom = d3.zoom().scaleExtent([WRAP ? Math.min(1, H / (sphere[1][1] - sphere[0][1])) : 0.5, deepest]).extent([[0, 0], [W, H]])
         .translateExtent(WRAP ? [[-Infinity, sphere[0][1]], [Infinity, sphere[1][1]]] : sphere).on('zoom', e => {
         now = e.transform;
         if (o.keep) o.keep.t = now;
@@ -574,7 +576,7 @@
       // sources, as GeoNames' licence asks
       function updateCredit() {
         if (!credit) return;
-        const source = drawTiles ? T('Relief: NOAA NCEI ETOPO 2022.')
+        const source = drawTiles ? T('Relief: NOAA NCEI ETOPO 2022; Copernicus DEM, © DLR e.V. and Airbus Defence and Space GmbH, provided under COPERNICUS by the EU and ESA.')
           : legacyRelief && loaded['relief.json'] ? T('Relief: ETOPO1 (NOAA), via Fatiando a Terra (CC BY 4.0).') : '';
         const base = T('Map: Natural Earth. Places: GeoNames (CC BY 4.0), Natural Resources Canada, INSEE.');
         credit.textContent = base + (source && W >= 600 ? ' ' + source : '');

@@ -30,21 +30,40 @@
       if (response.ok) return response.json();
       return null;
     }).then(async config => {
-      if (!config || !/^hillshade-world-v1-[\d-]+\.pmtiles$/.test(config.archive)) return null;
+      if (!config) return null;
       await loadClient();
-      const archive = new window.pmtiles.PMTiles(DATA + config.archive);
-      const header = await archive.getHeader();
-      // Only activate a published, complete WebP pyramid.
-      if (header.tileType === 4 && header.minZoom === 0 && header.maxZoom === 8
-          && header.numAddressedTiles === (4 ** (header.maxZoom + 1) - 1) / 3
-          && header.maxZoom > globalMax) return { archive, maxZoom: header.maxZoom };
-      return null;
+      const source = {};
+      if (/^hillshade-world-v1-[\d-]+\.pmtiles$/.test(config.archive)) {
+        const archive = new window.pmtiles.PMTiles(DATA + config.archive);
+        const header = await archive.getHeader();
+        // Only activate a published, complete WebP pyramid.
+        if (header.tileType === 4 && header.minZoom === 0 && header.maxZoom === 8
+            && header.numAddressedTiles === (4 ** (header.maxZoom + 1) - 1) / 3
+            && header.maxZoom > globalMax) source.world = { archive, maxZoom: header.maxZoom };
+      }
+      // Finer relief (zoom 9 and 10) for the places listed in tools/build-detail-hillshade.py, in blocks of one
+      // zoom-7 tile; used only where a block was built, and only if the archive holds every tile of every block.
+      const d = config.detail;
+      if (d && /^hillshade-detail-v1-[\d-]+\.pmtiles$/.test(d.archive) && Array.isArray(d.blocks)) {
+        try {
+          const archive = new window.pmtiles.PMTiles(DATA + d.archive);
+          const header = await archive.getHeader();
+          let perBlock = 0;
+          for (let z = d.minZoom; z <= d.maxZoom; z++) perBlock += 4 ** (z - d.blockZoom);
+          if (header.tileType === 4 && header.minZoom === d.minZoom && header.maxZoom === d.maxZoom
+              && d.minZoom > globalMax && header.numAddressedTiles === perBlock * d.blocks.length) {
+            source.detail = { archive, minZoom: d.minZoom, maxZoom: d.maxZoom, blockZoom: d.blockZoom,
+              blocks: new Set(d.blocks.map(([x, y]) => x + '/' + y)) };
+          }
+        } catch (e) { /* the worldwide relief still works without it */ }
+      }
+      return source.world || source.detail ? source : null;
     }).catch(() => null);
     return pendingWorld;
   }
 
-  function tile(z, x, y, ready, archive, loose) {
-    const path = z + '/' + x + '/' + y, key = archive ? 'world/' + path : path;
+  function tile(z, x, y, ready, archive, loose, key) {
+    const path = z + '/' + x + '/' + y;
     let entry = cache.get(key);
     if (entry && (!entry.failed || Date.now() < entry.failed)) {
       cache.delete(key);
@@ -92,11 +111,22 @@
   FO.hillshadeTiles = function (manifest, worldWidth, north, ready) {
     const { globalMax, regional } = manifest;
     const pilotMax = Math.max(globalMax, ...Object.keys(regional).map(Number));
-    let world, requested = false;
+    let world, detail, requested = false;
     function covered(z, x, y) {
       if (z <= globalMax) return true;
       const bounds = regional[z];
       return bounds && x >= bounds[0] && y >= bounds[1] && x < bounds[2] && y < bounds[3];
+    }
+    // where tile z/x/y comes from: the detail archive, the worldwide archive (with the site's own tiles as a
+    // fallback), or the site's own tiles alone; null when nothing has it
+    function source(z, x, y) {
+      if (detail && z >= detail.minZoom && z <= detail.maxZoom) {
+        const shift = z - detail.blockZoom;
+        return detail.blocks.has((x >> shift) + '/' + (y >> shift)) ? { archive: detail.archive, prefix: 'detail/', loose: false } : null;
+      }
+      const loose = covered(z, x, y);
+      const archive = z > globalMax && world && z <= world.maxZoom ? world.archive : null;
+      return loose || archive ? { archive, prefix: archive ? 'world/' : '', loose } : null;
     }
 
     // density: canvas pixels per screen pixel (the map's capped devicePixelRatio), so tiles are chosen for the pixels
@@ -105,9 +135,10 @@
       const zoom = Math.round(Math.log2(worldWidth * transform.k * density / SIZE));
       if (zoom > globalMax && !requested) {
         requested = true;
-        loadWorld(globalMax).then(source => { if (source) { world = source; ready(); } });
+        loadWorld(globalMax).then(found => { if (found) { world = found.world; detail = found.detail; ready(); } });
       }
-      const target = Math.max(0, Math.min(world?.maxZoom ?? pilotMax, zoom));
+      const deepest = Math.max(world?.maxZoom ?? pilotMax, detail?.maxZoom ?? 0);
+      const target = Math.max(0, Math.min(deepest, zoom));
       const count = 2 ** target, edge = worldWidth / count;
       const left = Math.max(0, Math.floor((transform.invertX(0) - west) / edge));
       const right = Math.min(count, Math.ceil((transform.invertX(width) - west) / edge));
@@ -122,17 +153,17 @@
           for (let z = target; z >= 0; z--) {
             const factor = 2 ** (target - z);
             const tx = Math.floor(x / factor), ty = Math.floor(y / factor);
-            const loose = covered(z, tx, ty);
-            const archive = z > globalMax ? world?.archive : null;
-            if (!loose && !archive) continue;
+            const from = source(z, tx, ty);
+            if (!from) continue;
+            const { archive, loose } = from;
             // Request the sharp tile and, if needed, a coarser visible tile. Draw
             // only one image per cell so transparent shadows never stack.
-            const path = z + '/' + tx + '/' + ty;
-            const previous = cache.get(archive ? 'world/' + path : path);
+            const path = z + '/' + tx + '/' + ty, key = from.prefix + path;
+            const previous = cache.get(key);
             const entry = previous?.image || !haveRequested || z === Math.min(target - 1, globalMax)
-              ? tile(z, tx, ty, ready, archive, loose) : previous;
+              ? tile(z, tx, ty, ready, archive, loose, key) : previous;
             haveRequested = true;
-            const image = entry?.image || (archive && cache.get(path)?.image);
+            const image = entry?.image || (archive && loose && cache.get(path)?.image);
             if (!image) continue;
             const crop = SIZE / factor;
             ctx.drawImage(image, (x - tx * factor) * crop, (y - ty * factor) * crop,

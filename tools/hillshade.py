@@ -23,7 +23,17 @@ class Grid:
         return map_coordinates(self.values, [row, col], order=1, mode=mode)
 
 
-def hillshade(grid, wrap=False):
+# The lighting passes: (smoothing sigma in grid cells, weight, slope exaggeration). The fine pass keeps ridges and
+# valleys; the broad pass gives whole landforms soft shadows.
+PASSES = ((.8, .68, 1.8), (3.0, .32, 3.4))
+# The worldwide relief (zoom 5 to 8) uses a lighter fine smoothing, for crisper ridges and valleys. The overview
+# (zoom 0 to 4) and the pilot tiles keep PASSES.
+WORLD_PASSES = ((.55, .68, 1.8), (3.0, .32, 3.4))
+
+
+def hillshade(grid, wrap=False, passes=PASSES, scale=1.0):
+    """scale multiplies every sigma: a grid finer than 15 arc-seconds passes 15 arc-seconds / its step, so that it is
+    lit at the same physical scales as the worldwide relief"""
     z = grid.values
     if not np.isfinite(z).all() or z.min() < -12000:
         raise ValueError("Elevation source has missing cells in the requested area")
@@ -31,11 +41,10 @@ def hillshade(grid, wrap=False):
     metres = grid.step * 111_195
     lat = grid.north - np.arange(z.shape[0]) * grid.step
     width = metres * np.cos(np.radians(lat)).clip(.03, 1).astype(np.float32)[:, None]
-    # Two scales give broad landforms soft shadows while retaining finer ridges.
     # The continuous elevation grid is smoothed before shading, including at sea level.
     light = np.zeros_like(z)
-    for sigma, weight, exaggeration in ((.8, .68, 1.8), (3.0, .32, 3.4)):
-        smooth = gaussian_filter(z, sigma, mode=mode)
+    for sigma, weight, exaggeration in passes:
+        smooth = gaussian_filter(z, sigma * scale, mode=mode)
         dy = np.gradient(smooth, axis=0) * (exaggeration / metres)
         dx = (np.roll(smooth, -1, axis=1) - np.roll(smooth, 1, axis=1)) / 2 if wrap else np.gradient(smooth, axis=1)
         dx *= exaggeration / width

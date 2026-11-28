@@ -1,7 +1,16 @@
-name: Build and publish worldwide relief
+name: Build and publish relief
 
 on:
   workflow_dispatch:
+    inputs:
+      world:
+        description: Rebuild the worldwide relief (about three hours); otherwise keep the published one
+        type: boolean
+        default: true
+      detail:
+        description: Rebuild the detailed relief for the Acadian regions (zoom 9 and 10, Copernicus GLO-30)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -42,7 +51,7 @@ jobs:
 
       - name: Prepare the archive tools
         run: |
-          python -m pip install numpy scipy Pillow 'pmtiles==3.8.1'
+          python -m pip install numpy scipy Pillow 'pmtiles==3.8.1' tifffile imagecodecs
           mkdir -p "$RUNNER_TEMP/worldwide-relief"
           cd "$RUNNER_TEMP/worldwide-relief"
           npm pack 'pmtiles@4.5.0' --ignore-scripts --silent
@@ -59,14 +68,56 @@ jobs:
           } > pmtiles-4.5.0.js
           node --check pmtiles-4.5.0.js
 
+      - name: Check that something is to be built
+        if: ${{ !inputs.world && !inputs.detail }}
+        run: |
+          echo "::error::Choose the worldwide relief, the detailed relief, or both"
+          exit 1
+
       - name: Build the worldwide WebP archive
+        if: ${{ inputs.world }}
         run: |
           work="$RUNNER_TEMP/worldwide-relief"
           archive="hillshade-world-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
           python tools/build-global-hillshade.py --source-cache "$work/noaa" --out "$work/$archive"
-          printf '{"archive":"%s"}\n' "$archive" > "$work/hillshade-world.json"
 
-      - name: Publish the archive and check HTTP ranges
+      - name: Build the detailed WebP archive
+        if: ${{ inputs.detail }}
+        run: |
+          work="$RUNNER_TEMP/worldwide-relief"
+          archive="hillshade-detail-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
+          cd tools
+          python build-detail-hillshade.py --glo-cache "$work/glo30" --source-cache "$work/noaa" \
+            --out "$work/$archive" --manifest "$work/detail-blocks.json" --workers 3
+
+      - name: Write the manifest
+        env:
+          WORLD: ${{ inputs.world }}
+          DETAIL: ${{ inputs.detail }}
+        run: |
+          work="$RUNNER_TEMP/worldwide-relief"
+          suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # what is published now, for the part that is not rebuilt
+          curl -fsS --retry 2 --max-time 30 -H 'Cache-Control: no-cache' \
+            "https://cognitiveoverload.com/data/map/hillshade-world.json?v=$suffix" > "$work/live-manifest-before" || echo '{}' > "$work/live-manifest-before"
+          python - "$work" "$suffix" <<'PY'
+          import json, os, sys
+          work, suffix = sys.argv[1], sys.argv[2]
+          live = json.load(open(f"{work}/live-manifest-before"))
+          manifest = {}
+          if os.environ["WORLD"] == "true":
+              manifest["archive"] = f"hillshade-world-v1-{suffix}.pmtiles"
+          elif live.get("archive"):
+              manifest["archive"] = live["archive"]
+          if os.environ["DETAIL"] == "true":
+              manifest["detail"] = {"archive": f"hillshade-detail-v1-{suffix}.pmtiles", **json.load(open(f"{work}/detail-blocks.json"))}
+          elif live.get("detail"):
+              manifest["detail"] = live["detail"]
+          json.dump(manifest, open(f"{work}/hillshade-world.json", "w"), separators=(",", ":"))
+          print(json.dumps({k: (v if k == "archive" else v["archive"]) for k, v in manifest.items()}))
+          PY
+
+      - name: Publish the archives and check HTTP ranges
         env:
           HOST: ${{ secrets.SITEGROUND_HOST }}
           SG_USER: ${{ secrets.SITEGROUND_USER }}
@@ -74,7 +125,6 @@ jobs:
           DEST: ${{ secrets.SITEGROUND_PATH }}
         run: |
           work="$RUNNER_TEMP/worldwide-relief"
-          archive="hillshade-world-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
           suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           remote="$SG_USER@$HOST"
           directory="${DEST%/}/data/map"
@@ -88,27 +138,31 @@ jobs:
           printf -v rsync_shell '%q ' "${transport[@]}"
           "${transport[@]}" "$remote" "test -d $quoted_directory"
 
-          rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
-            "$work/$archive" "$remote:$directory/.$archive.upload"
-          rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
-            "$work/pmtiles-4.5.0.js" "$remote:$directory/.pmtiles-$suffix.upload"
-          "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .$archive.upload $archive"
-          "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .pmtiles-$suffix.upload pmtiles-4.5.0.js"
-
-          url="https://cognitiveoverload.com/data/map/$archive"
-          head -c 127 "$work/$archive" > "$work/header-expected"
-          size=$(stat -c %s "$work/$archive")
-          tail -c 32 "$work/$archive" > "$work/tail-expected"
           check_range() {
             status=$(curl -fsS --retry 2 --retry-delay 2 --max-time 45 \
-              --max-filesize "$2" --range "$1" --output "$work/range" --write-out '%{http_code}' "$url")
-            if [[ "$status" != 206 ]] || ! cmp -s "$work/range" "$3"; then
-              echo "::error::SiteGround did not serve the requested PMTiles range"
+              --max-filesize "$3" --range "$2" --output "$work/range" --write-out '%{http_code}' "$1")
+            if [[ "$status" != 206 ]] || ! cmp -s "$work/range" "$4"; then
+              echo "::error::SiteGround did not serve the requested PMTiles range of $1"
               return 1
             fi
           }
-          check_range '0-126' 127 "$work/header-expected"
-          check_range "$((size-32))-$((size-1))" 32 "$work/tail-expected"
+          published=()
+          for archive in "hillshade-world-v1-$suffix.pmtiles" "hillshade-detail-v1-$suffix.pmtiles"; do
+            [[ -f "$work/$archive" ]] || continue
+            rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
+              "$work/$archive" "$remote:$directory/.$archive.upload"
+            "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .$archive.upload $archive"
+            url="https://cognitiveoverload.com/data/map/$archive"
+            size=$(stat -c %s "$work/$archive")
+            head -c 127 "$work/$archive" > "$work/header-expected"
+            tail -c 32 "$work/$archive" > "$work/tail-expected"
+            check_range "$url" '0-126' 127 "$work/header-expected"
+            check_range "$url" "$((size-32))-$((size-1))" 32 "$work/tail-expected"
+            published+=("$archive ($size bytes)")
+          done
+          rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
+            "$work/pmtiles-4.5.0.js" "$remote:$directory/.pmtiles-$suffix.upload"
+          "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .pmtiles-$suffix.upload pmtiles-4.5.0.js"
 
           curl -fsS --retry 2 --max-time 30 "https://cognitiveoverload.com/data/map/pmtiles-4.5.0.js" > "$work/live-client"
           cmp "$work/pmtiles-4.5.0.js" "$work/live-client"
@@ -122,11 +176,12 @@ jobs:
 
           # Remove older archives now that the manifest points at the new one. The one before it is kept, since
           # a page opened just before the switch may still be reading it; upload leftovers from failed runs go too.
-          removed=$("${transport[@]}" "$remote" "cd $quoted_directory && ls -1t hillshade-world-v1-*.pmtiles | tail -n +3 \
-            | while read -r f; do rm -f -- \"\$f\" && echo \"\$f\"; done; \
+          removed=$("${transport[@]}" "$remote" "cd $quoted_directory && for kind in world detail; do \
+              ls -1t hillshade-\$kind-v1-*.pmtiles 2>/dev/null | tail -n +3 \
+              | while read -r f; do rm -f -- \"\$f\" && echo \"\$f\"; done; done; \
             find . -maxdepth 1 -name '.*.upload' -mmin +240 -print -delete")
           if [[ -n "$removed" ]]; then
             echo "Removed from SiteGround:" >> "$GITHUB_STEP_SUMMARY"
             echo "$removed" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "Published worldwide relief ($size bytes). Two HTTP range checks passed." >> "$GITHUB_STEP_SUMMARY"
+          printf 'Published %s. HTTP range checks passed.\n' "${published[*]}" >> "$GITHUB_STEP_SUMMARY"

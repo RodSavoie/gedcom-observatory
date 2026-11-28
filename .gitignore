@@ -31,3 +31,6 @@ node_modules/
 tools/ne_*.geojson
 tools/earth-topography-*.nc
 tools/relief-*.f32
+
+# Python bytecode from running the tools
+__pycache__/

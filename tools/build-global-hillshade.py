@@ -24,7 +24,7 @@ from pmtiles.reader import Reader
 from pmtiles.tile import Compression, TileType, zxy_to_tileid
 from pmtiles.writer import Writer
 
-from hillshade import Grid, TILE, hillshade, latitude, shaded_image
+from hillshade import WORLD_PASSES, Grid, TILE, hillshade, latitude, shaded_image
 
 
 SOURCE = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/"
@@ -113,7 +113,7 @@ def render_block(job):
     lon = (block_x + samples) / world_blocks * 360 - 180
     lat = latitude((block_y + samples) / world_blocks)
     grid = elevation_grid(folder, lon, lat)
-    hillshade(grid)
+    hillshade(grid, passes=WORLD_PASSES)
     shade = grid.sample(lon, lat)
 
     tiles = []

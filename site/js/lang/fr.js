@@ -759,7 +759,7 @@ window.FO.DICT = {
   "Russian": "Russie",
   "Colours": "Couleurs",
   "Relief": "Relief",
-  "Relief: NOAA NCEI ETOPO 2022.": "Relief : NOAA NCEI ETOPO 2022.",
+  "Relief: NOAA NCEI ETOPO 2022; Copernicus DEM, © DLR e.V. and Airbus Defence and Space GmbH, provided under COPERNICUS by the EU and ESA.": "Relief : NOAA NCEI ETOPO 2022; Copernicus DEM, © DLR e.V. et Airbus Defence and Space GmbH, fourni dans le cadre de COPERNICUS par l’UE et l’ESA.",
   "Relief: ETOPO1 (NOAA), via Fatiando a Terra (CC BY 4.0).": "Relief : ETOPO1 (NOAA), par Fatiando a Terra (CC BY 4.0).",
   "Latitude and longitude": "Latitude et longitude",
   "Old borders": "Anciennes frontières",
