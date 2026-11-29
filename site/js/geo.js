@@ -104,6 +104,12 @@
   add(['Siknikt'], [45.85, -64.3, 'CA', '04', 'r']);
   add(["Mi'kma'ki", "Mi'kmaq territory"], [45.6, -63.5, 'CA', '', 'r']);
   add(["Île d'Orléans", "Isle d'Orléans", 'Ile of Orleans'], [46.92, -70.97, 'CA', '10', 'r']);
+  // the Magdalen Islands, in the Gulf northeast of Prince Edward Island (not Madeleine-Centre on the Gaspé shore) (Rod, 2026-11-29)
+  add(['Îles-de-la-Madeleine', 'Les Îles-de-la-Madeleine', 'Isles de la Madeleine', 'Île de la Madeleine', 'Île de Madeleines', 'Îles Madeleine',
+    'Magdalen Islands', 'Magdalene Islands', 'Madeleine Islands', 'Madelene Islands'], [47.4, -61.8, 'CA', '10', 'r', 80]);
+  add(['Havre-aux-Maisons', 'Havre aux Maison', 'Île du Havre aux Maisons', 'Îles du Havre aux Maisons'], [47.41, -61.78, 'CA', '10', 'p']);
+  add(['Étang-du-Nord'], [47.369, -61.954, 'CA', '10', 'p']);   // L'Étang-du-Nord without its "L'"
+  add(["L'Île-du-Havre-Aubert", 'Île du Havre-Aubert', 'Île du Havre Aubert'], [47.235, -61.848, 'CA', '10', 'p']);   // shares Havre-Aubert's bubble
   // provinces under their French names and short forms
   add(['Nouveau-Brunswick', 'NB', 'N.B.', 'N-B'], [46.4, -65.9, 'CA', '04', 'r']);
   add(['Nouvelle-Écosse', 'NS', 'N.S.', 'N-É'], [45.1, -63.4, 'CA', '07', 'r']);
