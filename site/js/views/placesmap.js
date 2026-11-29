@@ -7,7 +7,7 @@
   const T = FO.T;
 
   // how the map looks: change these to taste
-  const LAND = '#F7F4EE', COAST = '#B9B09F', BORDER = '#CFC7B8';
+  const LAND = '#F7F4EE', COAST = '#B9B09F', BORDER = '#C2B9A9';   // borders a tad darker than before (#CFC7B8), so they hold up over the relief
   const FRAME = COAST, FRAME_OPACITY = 0.9;   // the faint border around the map
   const WATER = '#FFFFFF', WATER_OPACITY = 0.22;
   const RIVER = COAST, RIVER_OPACITY = 0.5;   // rivers: the greatest always shown, smaller ones as you zoom in
@@ -384,8 +384,8 @@
             if (fs.length) add(path({ type: 'FeatureCollection', features: fs }), { stroke: RIVER, strokeAlpha: RIVER_OPACITY, width, round: true, from });
           }
         }
-        add(path(topojson.mesh(w, w.objects.provinces, (a, b) => a !== b)), { stroke: BORDER, width: 0.7, dash: [3, 2] });
-        add(path(topojson.mesh(w, w.objects.countries, (a, b) => a !== b)), { stroke: BORDER, width: 1 });
+        add(path(topojson.mesh(w, w.objects.provinces, (a, b) => a !== b)), { stroke: BORDER, width: 0.9, dash: [4, 2] });   // Canadian provinces and US states
+        add(path(topojson.mesh(w, w.objects.countries, (a, b) => a !== b)), { stroke: BORDER, width: 1.15 });
         if (oldMesh) add(oldMesh, { stroke: OLD_LINE, strokeAlpha: 0.75, width: 1.3, dash: [5, 3], round: true });
         add(path(topojson.mesh(w, w.objects.countries, (a, b) => a === b)), { stroke: COAST, width: 0.8 });
         if (layers.has('grid')) add(once('grid', () => shape(path(d3.geoGraticule().extent([[-180, -80], [180.0001, 85]]).step([GRID_STEP, GRID_STEP]).precision(1)()))), { stroke: GRID, strokeAlpha: GRID_OPACITY, width: 0.6 });
