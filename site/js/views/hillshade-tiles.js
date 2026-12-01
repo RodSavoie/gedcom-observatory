@@ -11,18 +11,20 @@
   const WORLD_CONFIG = DATA + 'hillshade-world.json';
   const PMTILES_CLIENT = DATA + 'pmtiles-4.5.0.js';
   const cache = new Map();
-  let pendingWorld;
+  let pendingWorld, pendingClient;
 
   function loadClient() {
     if (window.pmtiles?.PMTiles) return Promise.resolve();
-    return new Promise((resolve, reject) => {
+    if (!pendingClient) pendingClient = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = PMTILES_CLIENT;
       script.onload = resolve;
-      script.onerror = reject;
+      script.onerror = error => { pendingClient = null; reject(error); };
       document.head.append(script);
     });
+    return pendingClient;
   }
+  FO.loadMapArchiveClient = loadClient;
 
   function loadWorld(globalMax) {
     if (pendingWorld) return pendingWorld;

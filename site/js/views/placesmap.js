@@ -169,8 +169,12 @@
         if (!onMap() || tileFrame) return;
         tileFrame = requestAnimationFrame(() => { tileFrame = 0; if (onMap() && !queued) paint(); });
       }
+      const worldNorth = proj([0, 0])[1] - worldW / 2;
+      const coastTiles = FO.hashParam('coast') === 'detail' && FO.coastlineTiles
+        ? FO.coastlineTiles(x0, worldNorth, worldW, W, H, repaintTiles) : null;
+      let coastCredit;
       function useTiles(manifest) {
-        drawTiles = FO.hillshadeTiles(manifest, worldW, proj([0, 0])[1] - worldW / 2, repaintTiles);
+        drawTiles = FO.hillshadeTiles(manifest, worldW, worldNorth, repaintTiles);
       }
       const want = (coloured ? ['layers.json'] : []).concat(era ? ['history.json'] : []);
       if (relief && !legacyRelief) {
@@ -192,7 +196,7 @@
       /* What the canvas draws, in order: each an outline (Path2D) and how to paint it: fill and its opacity, or a line
          (stroke, its opacity, width in screen pixels, dashes), "rule" for shapes with holes, "clip" for what stays on land,
          "from" for what shows only from a zoom. */
-      let items = [], landShape = null;
+      let items = [], landShape = null, outsideLakes = null;
       const shape = d => new Path2D(d || '');
 
       // Smooth the projected ice once. Use a separate edge path so artificial
@@ -348,7 +352,13 @@
         const shading = (key, colour, opacity, how) => { if (rel && rel.objects[key]) once('relief' + key, () => topojson.feature(rel, rel.objects[key]).features.map(f => shape(path(f)))).forEach(p => add(p, Object.assign({ fill: colour, alpha: opacity }, how))); };
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
         landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
-        add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd' });
+        add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd', shoreline: 'land' });
+        outsideLakes = null;
+        if (coastTiles && lakes) {
+          outsideLakes = new Path2D();
+          outsideLakes.rect(x0, worldNorth, worldW, worldW);
+          outsideLakes.addPath(shape(path(lakes)));
+        }
         // Shade the ice with the same terrain as the surrounding land.
         if (depth && depth.objects.ice) {
           // Merge adjoining polygons before feathering so only real ice edges fade.
@@ -387,10 +397,41 @@
         add(path(topojson.mesh(w, w.objects.provinces, (a, b) => a !== b)), { stroke: BORDER, width: 0.9, dash: [4, 2] });   // Canadian provinces and US states
         add(path(topojson.mesh(w, w.objects.countries, (a, b) => a !== b)), { stroke: BORDER, width: 1.15 });
         if (oldMesh) add(oldMesh, { stroke: OLD_LINE, strokeAlpha: 0.75, width: 1.3, dash: [5, 3], round: true });
-        add(path(topojson.mesh(w, w.objects.countries, (a, b) => a === b)), { stroke: COAST, width: 0.8 });
+        add(path(topojson.mesh(w, w.objects.countries, (a, b) => a === b)), { stroke: COAST, width: 0.8, shoreline: 'coast' });
         if (layers.has('grid')) add(once('grid', () => shape(path(d3.geoGraticule().extent([[-180, -80], [180.0001, 85]]).step([GRID_STEP, GRID_STEP]).precision(1)()))), { stroke: GRID, strokeAlpha: GRID_OPACITY, width: 0.6 });
         if (labelG) { labels(now); paint(); }
       }
+      function paintShape(it, scale, geometry = it.p) {
+        if (it.fill) {
+          ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
+          ctx.fillStyle = it.fill;
+          ctx.fill(geometry, it.rule || 'nonzero');
+        }
+        if (it.stroke) {
+          ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha;
+          ctx.strokeStyle = it.stroke;
+          ctx.lineWidth = it.width / scale;
+          ctx.setLineDash(it.dash ? it.dash.map(v => v / scale) : []);
+          ctx.lineCap = it.round ? 'round' : 'butt';
+          ctx.lineJoin = it.round ? 'round' : 'miter';
+          ctx.stroke(geometry);
+        }
+      }
+
+      function paintWithCoast(it, scale, detail) {
+        ctx.save();
+        ctx.clip(detail.outside, 'evenodd');
+        if (it.clip) ctx.clip(landShape, 'evenodd');
+        paintShape(it, scale);
+        ctx.restore();
+
+        ctx.save();
+        if (it.clip) ctx.clip(detail.land, 'evenodd');
+        if ((it.clip || it.shoreline === 'land') && outsideLakes) ctx.clip(outsideLakes, 'evenodd');
+        paintShape(it, scale, it.shoreline ? detail[it.shoreline] : it.p);
+        ctx.restore();
+      }
+
       // the canvas, drawn for the transform "now": the sea, then each copy of the world in view
       function paint() {
         const t = now;
@@ -406,9 +447,15 @@
           // Use the same transform to find visible relief tiles and draw this world copy.
           const copy = t.translate(off, 0);
           ctx.setTransform(dpr * copy.k, 0, 0, dpr * copy.k, dpr * copy.x, dpr * copy.y);
+          const detail = coastTiles && coastTiles(copy);
+          if (detail && !coastCredit) { coastCredit = detail.url; updateCredit(); }
           let clipped = false;
           for (const it of items) {
             if (it.from && t.k < it.from) continue;
+            if (detail && (it.shoreline || it.clip)) {
+              paintWithCoast(it, t.k, detail);
+              continue;
+            }
             // what stays on land is drawn inside the land's outline
             if (!!it.clip !== clipped) {
               if (clipped) ctx.restore(); else { ctx.save(); ctx.clip(landShape, 'evenodd'); }
@@ -416,15 +463,7 @@
             }
             if (it.ice) paintIce(it.ice, copy, n + d);   // keyed by the world copy itself, so a mask survives the map wrapping
             if (it.hillshade) drawTiles(ctx, x0, W, H, copy, dpr);
-            if (it.fill) { ctx.globalAlpha = it.alpha == null ? 1 : it.alpha; ctx.fillStyle = it.fill; ctx.fill(it.p, it.rule || 'nonzero'); }
-            if (it.stroke) {
-              ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha; ctx.strokeStyle = it.stroke;
-              ctx.lineWidth = it.width / t.k;
-              ctx.setLineDash(it.dash ? it.dash.map(v => v / t.k) : []);
-              ctx.lineCap = ctx.lineJoin = it.round ? 'round' : 'butt';
-              if (!it.round) ctx.lineJoin = 'miter';
-              ctx.stroke(it.p);
-            }
+            paintShape(it, t.k);
           }
           if (clipped) ctx.restore();
         }
@@ -595,6 +634,15 @@
               credit.append(line);
             }
           }
+        }
+        if (coastCredit) {
+          const line = svg('tspan', { x: 12, dy: 13 });
+          const attribution = svg('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' });
+          attribution.textContent = FO.lang === 'fr' ? '© les contributeurs d’OpenStreetMap' : '© OpenStreetMap contributors';
+          const download = svg('a', { href: coastCredit, download: '' });
+          download.textContent = ' · ODbL';
+          line.append(attribution, download);
+          credit.append(line);
         }
       }
       credit = svg('text', { x: 12, y: 18, style: 'font-size:10.5px;fill:#7C8088;paint-order:stroke;stroke:#F7F4EE;stroke-width:3px;stroke-linejoin:round' });

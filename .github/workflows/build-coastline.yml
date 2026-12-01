@@ -1,0 +1,82 @@
+name: Build and publish coastline pilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coastline-pilot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Atlantic Canada tiles
+        run: |
+          work="$RUNNER_TEMP/coastline"
+          mkdir -p "$work"
+          python -m pip install 'shapely>=2,<3' 'pyshp>=2.3.1,<4' 'pmtiles==3.8.1'
+          curl -fSL --retry 3 --connect-timeout 30 --max-time 900 \
+            'https://osmdata.openstreetmap.de/download/land-polygons-split-3857.zip' -o "$work/land.zip"
+          python tools/build-coastline.py --source "$work/land.zip" \
+            --out "$work/coastline-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles" \
+            --manifest "$work/coastline.json"
+
+      - name: Publish and verify range requests
+        env:
+          HOST: ${{ secrets.SITEGROUND_HOST }}
+          SG_USER: ${{ secrets.SITEGROUND_USER }}
+          KEY: ${{ secrets.SITEGROUND_SSH_KEY }}
+          DEST: ${{ secrets.SITEGROUND_PATH }}
+        run: |
+          if [[ -z "$HOST" || -z "$SG_USER" || -z "$KEY" || "$DEST" != *public_html* ]]; then
+            echo "::error::The existing SiteGround deployment secrets are required"
+            exit 1
+          fi
+          work="$RUNNER_TEMP/coastline"
+          archive="coastline-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.pmtiles"
+          remote="$SG_USER@$HOST"
+          directory="${DEST%/}/data/map"
+          printf -v quoted_directory '%q' "$directory"
+          chmod 700 "$work"
+          printf '%s\n' "$KEY" | tr -d '\r' > "$work/siteground-key"
+          chmod 600 "$work/siteground-key"
+          trap 'rm -f "$work/siteground-key"' EXIT
+          ssh-keyscan -T 10 -p 18765 -H "$HOST" > "$work/known-hosts"
+          transport=(ssh -p 18765 -i "$work/siteground-key" -o BatchMode=yes -o "UserKnownHostsFile=$work/known-hosts" -o StrictHostKeyChecking=yes)
+          printf -v rsync_shell '%q ' "${transport[@]}"
+          "${transport[@]}" "$remote" "test -s $quoted_directory/pmtiles-4.5.0.js && test -s $quoted_directory/../../js/views/coastline-tiles.js"
+          rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
+            "$work/$archive" "$remote:$directory/.$archive.upload"
+          "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .$archive.upload $archive"
+
+          url="https://cognitiveoverload.com/data/map/$archive"
+          check_range() {
+            local status
+            status=$(curl -sS --retry 2 --max-time 45 --range "$1" \
+              --output "$work/range" --write-out '%{http_code}' "$url")
+            if [[ "$status" != 206 ]] || ! cmp -s "$work/range" "$2"; then
+              echo "::error::SiteGround did not return the requested archive bytes (HTTP $status). The pilot manifest was kept."
+              return 1
+            fi
+          }
+          size=$(stat -c %s "$work/$archive")
+          head -c 127 "$work/$archive" > "$work/header"
+          tail -c 32 "$work/$archive" > "$work/tail"
+          check_range '0-126' "$work/header"
+          check_range "$((size - 32))-$((size - 1))" "$work/tail"
+
+          rsync -rt --protect-args --chmod=F644 -e "$rsync_shell" \
+            "$work/coastline.json" "$remote:$directory/.$archive.json.upload"
+          "${transport[@]}" "$remote" "cd $quoted_directory && mv -- .$archive.json.upload coastline.json"
+          printf 'Published %s (%s bytes). HTTP range checks passed.\n' "$archive" "$size" >> "$GITHUB_STEP_SUMMARY"

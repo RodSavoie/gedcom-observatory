@@ -97,6 +97,19 @@ The detailed relief needs `tifffile imagecodecs` as well. From the `tools` folde
 `python build-detail-hillshade.py --glo-cache path/to/glo30 --source-cache path/to/noaa --out path/to/detail.pmtiles`;
 `--sample` builds the block around Grand-Pré from files already in the two caches.
 
+## Try the Atlantic Canada coastline pilot
+
+After the site code deploys, run **Actions → Build and publish coastline pilot → Run workflow** on `main`.
+It uses the existing SiteGround secrets and PMTiles reader installed by **Build and publish relief**.
+The workflow builds the shoreline archive from [OpenStreetMap land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html)
+and verifies HTTP byte ranges before switching on the new archive.
+
+Open [the pilot map](https://cognitiveoverload.com/#/places?view=map&coast=detail) and zoom into the Bay of Fundy,
+Northumberland Strait or Newfoundland. The pilot also covers the Gaspé Peninsula and the Îles-de-la-Madeleine.
+The browser requests visible shoreline tiles at zoom levels 9 and 10. The regular coastline stays in use
+at lower zooms, outside coverage and while tiles load. The standard map link opens without the pilot.
+The workflow log reports the size of the published archive.
+
 ## Put it on your own website
 
 Upload the **contents** of the `site` folder to any ordinary web host, at the root or in a
