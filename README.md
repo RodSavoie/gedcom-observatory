@@ -98,7 +98,7 @@ The detailed relief needs `tifffile imagecodecs` as well. From the `tools` folde
 `python build-detail-hillshade.py --glo-cache path/to/glo30 --source-cache path/to/noaa --out path/to/detail.pmtiles`;
 `--sample` builds the block around Grand-Pré from files already in the two caches.
 
-## Build and publish the worldwide detailed coastline
+## Build and publish worldwide coastlines and lake shorelines
 
 Run **Actions → Build and publish worldwide coastline → Run workflow** on `main`.
 It uses the existing SiteGround secrets and PMTiles reader installed by **Build and publish relief**.
@@ -109,19 +109,20 @@ The build preserves the lower Amazon and Pará channels using the inland water p
 [Protomaps basemap of December 1, 2026](https://build.protomaps.com/20261201.pmtiles).
 The extracted and simplified polygons are in `tools/map-data/lower-amazon-water-3857.json.gz`, in Web Mercator.
 
-In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible shoreline tiles at zoom
-levels 6 through 10, with more detail as you zoom in. The overview coastline also serves as the fallback while
-tiles load or if the archive is unavailable.
+In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible coast and lake shoreline
+tiles at zoom levels 6 through 10. Smaller lakes and reservoirs from [HydroLAKES](https://www.hydrosheds.org/products/hydrolakes)
+appear as you zoom in. The overview map supplies the land and water outlines while detail tiles load.
 The workflow log reports the published archive size.
 
-For a local build, install `shapely>=2.1,<3`, `pyshp>=2.3.1,<4` and `pmtiles==3.8.1`. Download the split
-Mercator land polygon ZIP from OpenStreetMap before running the build command.
+For a local build, install NumPy, `shapely>=2.1,<3`, `pyshp>=2.3.1,<4` and `pmtiles==3.8.1`. Download the split
+Mercator land polygon ZIP from OpenStreetMap and the HydroLAKES polygon shapefile ZIP.
 
 ```sh
-python tools/build-coastline.py --worldwide --source land.zip --out coastline-v1-1-1.pmtiles --manifest coastline.json
+python tools/build-coastline.py --worldwide --source land.zip --lakes lakes.zip --out coastline-v1-1-1.pmtiles --manifest coastline.json
 ```
 
-The worldwide build creates a temporary spatial index beside the archive. Run without `--worldwide` to build the Atlantic Canada pilot.
+The worldwide build creates temporary spatial indexes beside the archive. Run with just `--source`, `--out` and
+`--manifest` to build the Atlantic Canada coastline pilot.
 
 ## Put it on your own website
 

@@ -171,7 +171,7 @@
       }
       const worldNorth = proj([0, 0])[1] - worldW / 2;
       const coastTiles = FO.coastlineTiles?.(x0, worldNorth, worldW, W, H, repaintTiles);
-      let coastCredit;
+      let coastCredit, lakeCredit = false;
       function useTiles(manifest) {
         drawTiles = FO.hillshadeTiles(manifest, worldW, worldNorth, repaintTiles);
       }
@@ -381,7 +381,7 @@
           oldLabels = old.labels;
           oldMesh = old.mesh;
         }
-        if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6 });
+        if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6, lakeOutline: true });
         if (w.objects.rivers) {
           const all = topojson.feature(w, w.objects.rivers).features;
           let lo = -1;
@@ -421,9 +421,10 @@
         paintShape(it, scale);
         ctx.restore();
 
+        if (it.lakeOutline) return; // the detailed tiles already draw the lake banks
         ctx.save();
         if (it.clip) ctx.clip(detail.land, 'evenodd');
-        if ((it.clip || it.shoreline === 'land') && outsideLakes) ctx.clip(outsideLakes, 'evenodd');
+        if (!detail.lakes && (it.clip || it.shoreline === 'land') && outsideLakes) ctx.clip(outsideLakes, 'evenodd');
         paintShape(it, scale, it.shoreline ? detail[it.shoreline] : it.p);
         ctx.restore();
       }
@@ -445,17 +446,17 @@
           ctx.setTransform(dpr * copy.k, 0, 0, dpr * copy.k, dpr * copy.x, dpr * copy.y);
           const detail = coastTiles?.(copy);
           if (detail) {
-            if (lakesShape && !outsideLakes) {
+            if (!detail.lakes && lakesShape && !outsideLakes) {
               outsideLakes = new Path2D();
               outsideLakes.rect(x0, worldNorth, worldW, worldW);
               outsideLakes.addPath(lakesShape);
             }
-            if (!coastCredit) { coastCredit = detail.url; updateCredit(); }
+            if (!coastCredit) { coastCredit = detail.url; lakeCredit = detail.lakes; updateCredit(); }
           }
           let clipped = false;
           for (const it of items) {
             if (it.from && t.k < it.from) continue;
-            if (detail && (it.shoreline || it.clip)) {
+            if (detail && (it.shoreline || it.clip || (detail.lakes && it.lakeOutline))) {
               paintWithCoast(it, t.k, detail);
               continue;
             }
@@ -645,6 +646,13 @@
           const download = svg('a', { href: coastCredit, download: '' });
           download.textContent = ' · ODbL';
           line.append(attribution, download);
+          credit.append(line);
+        }
+        if (lakeCredit) {
+          const line = svg('tspan', { x: 12, dy: 13 });
+          const attribution = svg('a', { href: 'https://www.hydrosheds.org/products/hydrolakes', target: '_blank', rel: 'noopener' });
+          attribution.textContent = 'HydroLAKES (CC BY 4.0)';
+          line.append(attribution);
           credit.append(line);
         }
       }

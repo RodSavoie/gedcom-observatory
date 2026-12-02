@@ -31,7 +31,7 @@
         const expected = counts.reduce((sum, count) => sum + count, 0);
         if (header.tileType !== 0 || header.minZoom !== minZoom || header.maxZoom !== MAX_ZOOM
             || header.numAddressedTiles !== expected) return null;
-        return { archive, url, minZoom, coverage: config.tiles };
+        return { archive, url, minZoom, coverage: config.tiles, lakes: config.lakes === true };
       }).catch(() => null);
     return manifest;
   }
@@ -90,7 +90,7 @@
         land.addPath(paths[0], tileTransform);
         coast.addPath(paths[1], tileTransform);
       }
-      previous = { key, outside, land, coast, url: source.url };
+      previous = { key, outside, land, coast, url: source.url, lakes: source.lakes };
       return previous;
     };
   };
