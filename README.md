@@ -80,7 +80,8 @@ branch. It uses the existing SiteGround deployment secrets and has two switches:
   the top of `tools/build-detail-hillshade.py` and renders zoom 9 and 10 there, lit the same way: the Maritimes,
   Gaspé, Îles-de-la-Madeleine and Saint-Pierre-et-Miquelon; the St. Lawrence from Montréal to the gulf; the US
   east coast from Maine to Georgia; the Gulf of Mexico, Acadiana included; the Caribbean islands from the Bahamas
-  and Cuba to Trinidad, Haiti included; the Azores; the United Kingdom; and France with Corsica.
+  and Cuba to Trinidad, Haiti included; French Guiana and the lower Amazon; the Azores; the United Kingdom;
+  and France with Corsica.
 
 Each part is one versioned PMTiles archive; a part that is not rebuilt keeps its published archive. The run
 verifies HTTP byte ranges at both ends of each new archive before publishing the manifest
@@ -103,6 +104,10 @@ Run **Actions → Build and publish worldwide coastline → Run workflow** on `m
 It uses the existing SiteGround secrets and PMTiles reader installed by **Build and publish relief**.
 The workflow builds the shoreline archive from [OpenStreetMap land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html)
 and verifies HTTP byte ranges before switching on the new archive. The currently published archive remains available throughout the build.
+
+The build preserves the lower Amazon and Pará channels using the inland water polygons from the
+[Protomaps basemap of December 1, 2026](https://build.protomaps.com/20261201.pmtiles).
+The extracted and simplified polygons are in `tools/map-data/lower-amazon-water-3857.json.gz`, in Web Mercator.
 
 In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible shoreline tiles at zoom
 levels 6 through 10, with more detail as you zoom in. The overview coastline also serves as the fallback while

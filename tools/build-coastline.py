@@ -35,6 +35,7 @@ WORLD_RIM = WORLD_BOX.boundary.buffer(1)
 BLOCK_ZOOM = 6
 BLOCK_MARGIN = WORLD / 2 ** min(PILOT_ZOOMS)
 EXTENT = 4096
+LOWER_AMAZON_WATER = Path(__file__).with_name("map-data") / "lower-amazon-water-3857.json.gz"
 
 
 def tile_xy(lon, lat, zoom):
@@ -219,7 +220,7 @@ def index_land(source, database):
     print(f"Indexed {count:,} land geometries", flush=True)
 
 
-def load_block(database, bounds):
+def load_block(database, bounds, inland_water=None):
     west, south, east, north = bounds
     crop = box(west - BLOCK_MARGIN, south - BLOCK_MARGIN, east + BLOCK_MARGIN, north + BLOCK_MARGIN)
     left, bottom, right, top = crop.bounds
@@ -228,21 +229,26 @@ def load_block(database, bounds):
         FROM bounds CROSS JOIN land ON land.id = bounds.id
         WHERE bounds.west <= ? AND bounds.east >= ? AND bounds.south <= ? AND bounds.north >= ?
     """, (right, left, top, bottom))
-    return clipped_land((from_wkb(row[0]) for row in rows), crop)
+    land = clipped_land((from_wkb(row[0]) for row in rows), crop)
+    # The marine coastline can close a river at its mouth. Subtract the
+    # mapped channels before generating both the land fill and bank outlines.
+    if inland_water is not None and inland_water.intersects(crop):
+        land = land.difference(clip_geometry(inland_water, crop.bounds))
+    return land
 
 
 def zoom_start(zoom):
     return (4 ** zoom - 1) // 3
 
 
-def render_blocks(database_url, zoom, start, stop):
+def render_blocks(database_url, zoom, start, stop, inland_water=None):
     tiles_per_block = 4 ** (zoom - BLOCK_ZOOM)
     result = []
     with closing(sqlite3.connect(database_url, uri=True)) as database:
         for index in range(start, stop):
             _, x, y = tileid_to_zxy(zoom_start(BLOCK_ZOOM) + index)
             bounds = tile_bounds(BLOCK_ZOOM, x, y)
-            land = load_block(database, bounds)
+            land = load_block(database, bounds, inland_water)
             # Descendants of a block are consecutive in PMTiles Hilbert order.
             first = zoom_start(zoom) + index * tiles_per_block
             ids = range(first, first + tiles_per_block)
@@ -261,13 +267,15 @@ def render_blocks(database_url, zoom, start, stop):
 def worldwide_tiles(index_path, coverage):
     database_url = index_path.resolve().as_uri() + "?mode=ro"
     block_count = 4 ** BLOCK_ZOOM
+    with gzip.open(LOWER_AMAZON_WATER, "rt", encoding="utf-8") as source:
+        inland_water = shape(json.load(source))
     with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 8)) as pool:
         for zoom in coverage:
             print(f"Building worldwide coastline zoom {zoom}", flush=True)
             # Keep the queued blocks bounded and write completed blocks in tile ID order.
             for start in range(0, block_count, 64):
                 stop = min(start + 64, block_count)
-                jobs = [pool.submit(render_blocks, database_url, zoom, i, min(i + 8, stop))
+                jobs = [pool.submit(render_blocks, database_url, zoom, i, min(i + 8, stop), inland_water)
                         for i in range(start, stop, 8)]
                 for job in jobs:
                     yield from job.result()

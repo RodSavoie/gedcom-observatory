@@ -53,6 +53,7 @@ REGIONS = {
     "Caribbean: Hispaniola (Haiti, Dominican Republic), Puerto Rico, Virgin Islands": (-74.6, 17.4, -64.2, 20.2),
     "Caribbean: the Lesser Antilles": (-65.0, 11.9, -59.3, 18.6),
     "Caribbean: Trinidad and Tobago": (-62.0, 10.0, -60.4, 11.4),
+    "French Guiana and the lower Amazon": (-54.8, -3.0, -47.65, 6.0),
     "Azores": (-31.5, 36.8, -24.8, 39.9),
     "United Kingdom": (-8.2, 49.8, 1.9, 61.0),
     "France, with Corsica": (-5.3, 41.3, 9.7, 51.2),
