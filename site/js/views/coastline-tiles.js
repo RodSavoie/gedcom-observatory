@@ -1,11 +1,10 @@
-/* Projected shoreline tiles at the map's two highest zoom levels. */
+/* Projected shoreline tiles for regional and close-up views. */
 (function () {
   'use strict';
   const FO = window.FO;
   const BASE = 'data/map/';
   const EXTENT = 4096;
-  const MIN_ZOOM = 9, MAX_ZOOM = 10;
-  const ZOOMS = [MIN_ZOOM, MAX_ZOOM];
+  const MIN_ZOOM = 6, MAX_ZOOM = 10, LEGACY_MIN_ZOOM = 9;
   const cache = new Map();
   let manifest;
 
@@ -20,16 +19,19 @@
     if (!manifest) manifest = fetch(BASE + 'coastline.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
       .then(async config => {
         if (!config || !/^coastline-v1-\d+-\d+\.pmtiles$/.test(config.archive)) return null;
-        const counts = ZOOMS.map(z => tileCount(config.tiles?.[z], z));
+        // Keep using a zoom 9-10 archive until the expanded one is published.
+        const minZoom = config.tiles?.[MIN_ZOOM] ? MIN_ZOOM : LEGACY_MIN_ZOOM;
+        const counts = [];
+        for (let z = minZoom; z <= MAX_ZOOM; z++) counts.push(tileCount(config.tiles?.[z], z));
         if (counts.some(n => n === 0)) return null;
         await FO.loadMapArchiveClient();
         const url = BASE + config.archive;
         const archive = new window.pmtiles.PMTiles(url);
         const header = await archive.getHeader();
         const expected = counts.reduce((sum, count) => sum + count, 0);
-        if (header.tileType !== 0 || header.minZoom !== MIN_ZOOM || header.maxZoom !== MAX_ZOOM
+        if (header.tileType !== 0 || header.minZoom !== minZoom || header.maxZoom !== MAX_ZOOM
             || header.numAddressedTiles !== expected) return null;
-        return { archive, url, coverage: config.tiles };
+        return { archive, url, minZoom, coverage: config.tiles };
       }).catch(() => null);
     return manifest;
   }
@@ -63,7 +65,7 @@
         requested = true;
         load().then(config => { if (config) { source = config; ready(); } });
       }
-      if (!source) return null;
+      if (!source || zoom < source.minZoom) return null;
       const size = worldWidth / 2 ** zoom;
       const [tileLeft, tileTop, tileRight, tileBottom] = source.coverage[zoom];
       const left = Math.max(tileLeft, Math.floor((copy.invertX(0) - west) / size));

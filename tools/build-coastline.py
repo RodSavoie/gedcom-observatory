@@ -23,7 +23,9 @@ from shapely.strtree import STRtree
 
 # Maritimes, Gaspé, the Magdalen Islands, and Newfoundland.
 REGION = (-69.8, 42.7, -52.5, 52.3)
-ZOOMS = (9, 10)
+PILOT_ZOOMS = (9, 10)
+WORLD_ZOOMS = (6, 7, 8, 9, 10)
+REGIONAL_TOLERANCE = {6: 0.35, 7: 0.28, 8: 0.21}
 MERCATOR_EDGE = 20037508.342789244
 WORLD = MERCATOR_EDGE * 2
 MAX_LAT = math.degrees(math.atan(math.sinh(math.pi)))
@@ -31,7 +33,7 @@ WORLD_REGION = (-180, -MAX_LAT, 180, MAX_LAT)
 WORLD_BOX = box(-MERCATOR_EDGE, -MERCATOR_EDGE, MERCATOR_EDGE, MERCATOR_EDGE)
 WORLD_RIM = WORLD_BOX.boundary.buffer(1)
 BLOCK_ZOOM = 6
-BLOCK_MARGIN = WORLD / 2 ** min(ZOOMS)
+BLOCK_MARGIN = WORLD / 2 ** min(PILOT_ZOOMS)
 EXTENT = 4096
 
 
@@ -41,7 +43,7 @@ def tile_xy(lon, lat, zoom):
             int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) * count / 2))
 
 
-def tile_ranges(region, zooms=ZOOMS):
+def tile_ranges(region, zooms=PILOT_ZOOMS):
     west, south, east, north = region
     return {zoom: (*tile_xy(west, north, zoom), *tile_xy(east, south, zoom)) for zoom in zooms}
 
@@ -138,10 +140,24 @@ LAND_TILE = encode_tile(f"M0,0 {EXTENT},0 {EXTENT},{EXTENT} 0,{EXTENT}Z", "")
 def draw_tiles(land, zoom, tiles, at_rim=False):
     # Cut fill and shoreline from the same simplified geometry. Block and tile
     # edges are outside the shoreline geometry, apart from the map's outer rim.
-    tolerance = WORLD / (2 ** zoom * 256) * 0.15
+    metres_per_pixel = WORLD / (2 ** zoom * 256)
+    tolerance = metres_per_pixel * REGIONAL_TOLERANCE.get(zoom, 0.15)
+    polygons = list(pieces(land, "Polygon"))
+    if zoom in REGIONAL_TOLERANCE:
+        # Skip islands too small to see in regional views.
+        minimum = metres_per_pixel * 0.75
+        visible = []
+        for polygon in polygons:
+            left, bottom, right, top = polygon.bounds
+            if max(right - left, top - bottom) >= minimum:
+                visible.append(polygon)
+        polygons = visible
     # Simplify each connected landmass separately to keep dense archipelagos fast.
     # Join any outlines that touch after simplification before drawing the fill.
-    parts = simplify(list(pieces(land, "Polygon")), tolerance, preserve_topology=True)
+    if not polygons:
+        yield from ((tile_id, WATER_TILE) for tile_id, _, _ in tiles)
+        return
+    parts = simplify(polygons, tolerance, preserve_topology=True)
     simplified = disjoint_subset_union_all(parts)
     polygons = list(pieces(simplified, "Polygon"))
     outline = simplified.boundary
@@ -310,7 +326,7 @@ def verify_archive(output, coverage, worldwide):
 
 def build_archive(source, output, manifest, worldwide=False):
     if worldwide:
-        coverage = {zoom: (0, 0, 2 ** zoom - 1, 2 ** zoom - 1) for zoom in ZOOMS}
+        coverage = {zoom: (0, 0, 2 ** zoom - 1, 2 ** zoom - 1) for zoom in WORLD_ZOOMS}
         with TemporaryDirectory(prefix="coastline-index-", dir=output.parent) as temp:
             index_path = Path(temp, "land.sqlite")
             with closing(sqlite3.connect(index_path)) as database:
@@ -332,6 +348,6 @@ if __name__ == "__main__":
     parser.add_argument("--source", type=Path, required=True, help="Split Mercator land shapefile zip")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--worldwide", action="store_true", help="Build the full world at both detail zooms")
+    parser.add_argument("--worldwide", action="store_true", help="Build the full world at zoom levels 6 to 10")
     args = parser.parse_args()
     build_archive(args.source, args.out, args.manifest, args.worldwide)

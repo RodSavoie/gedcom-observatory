@@ -105,7 +105,8 @@ The workflow builds the shoreline archive from [OpenStreetMap land polygons](htt
 and verifies HTTP byte ranges before switching on the new archive. The currently published archive remains available throughout the build.
 
 In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible shoreline tiles at zoom
-levels 9 and 10. The overview coastline also serves as the fallback while tiles load or if the archive is unavailable.
+levels 6 through 10, with more detail as you zoom in. The overview coastline also serves as the fallback while
+tiles load or if the archive is unavailable.
 The workflow log reports the published archive size.
 
 For a local build, install `shapely>=2.1,<3`, `pyshp>=2.3.1,<4` and `pmtiles==3.8.1`. Download the split
