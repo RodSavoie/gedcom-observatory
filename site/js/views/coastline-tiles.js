@@ -1,4 +1,4 @@
-/* Projected shoreline tiles for the opt-in Atlantic Canada pilot. */
+/* Projected shoreline tiles at the map's two highest zoom levels. */
 (function () {
   'use strict';
   const FO = window.FO;

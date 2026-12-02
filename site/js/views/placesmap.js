@@ -170,8 +170,7 @@
         tileFrame = requestAnimationFrame(() => { tileFrame = 0; if (onMap() && !queued) paint(); });
       }
       const worldNorth = proj([0, 0])[1] - worldW / 2;
-      const coastTiles = FO.hashParam('coast') === 'detail' && FO.coastlineTiles
-        ? FO.coastlineTiles(x0, worldNorth, worldW, W, H, repaintTiles) : null;
+      const coastTiles = FO.coastlineTiles?.(x0, worldNorth, worldW, W, H, repaintTiles);
       let coastCredit;
       function useTiles(manifest) {
         drawTiles = FO.hillshadeTiles(manifest, worldW, worldNorth, repaintTiles);
@@ -196,7 +195,7 @@
       /* What the canvas draws, in order: each an outline (Path2D) and how to paint it: fill and its opacity, or a line
          (stroke, its opacity, width in screen pixels, dashes), "rule" for shapes with holes, "clip" for what stays on land,
          "from" for what shows only from a zoom. */
-      let items = [], landShape = null, outsideLakes = null;
+      let items = [], landShape = null, lakesShape = null, outsideLakes = null;
       const shape = d => new Path2D(d || '');
 
       // Smooth the projected ice once. Use a separate edge path so artificial
@@ -351,14 +350,11 @@
         const rel = legacyRelief && loaded['relief.json'];
         const shading = (key, colour, opacity, how) => { if (rel && rel.objects[key]) once('relief' + key, () => topojson.feature(rel, rel.objects[key]).features.map(f => shape(path(f)))).forEach(p => add(p, Object.assign({ fill: colour, alpha: opacity }, how))); };
         shading('seaShadow', DEPTH, RELIEF_SEA_SHADOW); shading('seaLight', '#FFFFFF', RELIEF_SEA_LIGHT);
-        landShape = shape(path(countries) + (lakes ? path(lakes) : ''));
+        const lakesPath = (lakes && path(lakes)) || '';
+        landShape = shape(path(countries) + lakesPath);
         add(landShape, { fill: coloured ? LAND_COLOURED : LAND, rule: 'evenodd', shoreline: 'land' });
+        lakesShape = lakesPath ? shape(lakesPath) : null;
         outsideLakes = null;
-        if (coastTiles && lakes) {
-          outsideLakes = new Path2D();
-          outsideLakes.rect(x0, worldNorth, worldW, worldW);
-          outsideLakes.addPath(shape(path(lakes)));
-        }
         // Shade the ice with the same terrain as the surrounding land.
         if (depth && depth.objects.ice) {
           // Merge adjoining polygons before feathering so only real ice edges fade.
@@ -385,7 +381,7 @@
           oldLabels = old.labels;
           oldMesh = old.mesh;
         }
-        if (lakes) add(path(lakes), { stroke: COAST, width: 0.6 });
+        if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6 });
         if (w.objects.rivers) {
           const all = topojson.feature(w, w.objects.rivers).features;
           let lo = -1;
@@ -447,8 +443,15 @@
           // Use the same transform to find visible relief tiles and draw this world copy.
           const copy = t.translate(off, 0);
           ctx.setTransform(dpr * copy.k, 0, 0, dpr * copy.k, dpr * copy.x, dpr * copy.y);
-          const detail = coastTiles && coastTiles(copy);
-          if (detail && !coastCredit) { coastCredit = detail.url; updateCredit(); }
+          const detail = coastTiles?.(copy);
+          if (detail) {
+            if (lakesShape && !outsideLakes) {
+              outsideLakes = new Path2D();
+              outsideLakes.rect(x0, worldNorth, worldW, worldW);
+              outsideLakes.addPath(lakesShape);
+            }
+            if (!coastCredit) { coastCredit = detail.url; updateCredit(); }
+          }
           let clipped = false;
           for (const it of items) {
             if (it.from && t.k < it.from) continue;

@@ -97,16 +97,16 @@ The detailed relief needs `tifffile imagecodecs` as well. From the `tools` folde
 `python build-detail-hillshade.py --glo-cache path/to/glo30 --source-cache path/to/noaa --out path/to/detail.pmtiles`;
 `--sample` builds the block around Grand-Pré from files already in the two caches.
 
-## Try the worldwide detailed coastline
+## Build and publish the worldwide detailed coastline
 
 Run **Actions → Build and publish worldwide coastline → Run workflow** on `main`.
 It uses the existing SiteGround secrets and PMTiles reader installed by **Build and publish relief**.
 The workflow builds the shoreline archive from [OpenStreetMap land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html)
 and verifies HTTP byte ranges before switching on the new archive. The currently published archive remains available throughout the build.
 
-Open [the detailed coastline test map](https://cognitiveoverload.com/#/places?view=map&coast=detail) and zoom into
-any coast. The browser requests visible shoreline tiles at zoom levels 9 and 10. The regular coastline stays in use
-at lower zooms, while tiles load, and when opening the standard map link. The workflow log reports the published archive size.
+In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible shoreline tiles at zoom
+levels 9 and 10. The overview coastline also serves as the fallback while tiles load or if the archive is unavailable.
+The workflow log reports the published archive size.
 
 For a local build, install `shapely>=2.1,<3`, `pyshp>=2.3.1,<4` and `pmtiles==3.8.1`. Download the split
 Mercator land polygon ZIP from OpenStreetMap before running the build command.
