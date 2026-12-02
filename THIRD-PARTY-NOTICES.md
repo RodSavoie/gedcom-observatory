@@ -20,7 +20,7 @@ The files in `site/data/map/` are built by `tools/build-map-data.js` from these 
 | Natural Earth, 1:10m bathymetry, glaciated areas and Antarctic ice shelves | the sea's depth and the ice in the map's Colours layer | Public domain |
 | Protomaps [PMTiles](https://github.com/protomaps/PMTiles), JavaScript 4.5.0 and Python 3.8.1 | browser range reader and build-time writer for the worldwide archive | BSD 3-Clause |
 | [fflate](https://github.com/101arrowz/fflate), bundled with PMTiles JS | decoding the PMTiles directory | MIT |
-| © OpenStreetMap contributors, [split land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html) | shoreline tiles in the Atlantic Canada pilot. The map credit links to the published archive | [ODbL](https://www.openstreetmap.org/copyright) |
+| © OpenStreetMap contributors, [split land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html) | detailed shoreline tiles worldwide. The map credit links to the published archive | [ODbL](https://www.openstreetmap.org/copyright) |
 | [PyShp](https://github.com/GeospatialPython/pyshp) and [Shapely](https://github.com/shapely/shapely) | build-time reading and clipping of the shoreline polygons | MIT and BSD 3-Clause |
 | NOAA National Centers for Environmental Information, ETOPO 2022 Global Relief Model (doi:10.25921/fd45-gt74) | Relief WebP tiles, including 15 arc-second detail in Atlantic Canada | Free to use and redistribute |
 | Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved | Detailed relief tiles (zoom 9 and 10) in the regions listed in tools/build-detail-hillshade.py | Free of charge, worldwide, with this attribution |
