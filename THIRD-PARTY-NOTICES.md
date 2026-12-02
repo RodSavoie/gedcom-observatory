@@ -21,7 +21,7 @@ The files in `site/data/map/` are built by `tools/build-map-data.js` from these 
 | Protomaps [PMTiles](https://github.com/protomaps/PMTiles), JavaScript 4.5.0 and Python 3.8.1 | browser range reader and build-time writer for the worldwide archive | BSD 3-Clause |
 | [fflate](https://github.com/101arrowz/fflate), bundled with PMTiles JS | decoding the PMTiles directory | MIT |
 | © OpenStreetMap contributors, [split land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html) | detailed shoreline tiles worldwide. The map credit links to the published archive | [ODbL](https://www.openstreetmap.org/copyright) |
-| © OpenStreetMap contributors, [Protomaps basemap water polygons](https://docs.protomaps.com/basemaps/layers) | lower Amazon and Pará waterways in the shoreline archive | [ODbL](https://www.openstreetmap.org/copyright) |
+| © OpenStreetMap contributors, [Protomaps basemap water polygons](https://docs.protomaps.com/basemaps/layers) | Amazon and Pará waterways in the shoreline archive | [ODbL](https://www.openstreetmap.org/copyright) |
 | [HydroLAKES](https://www.hydrosheds.org/products/hydrolakes), Messager et al. (2016), [DOI 10.1038/ncomms13603](https://doi.org/10.1038/ncomms13603) | lake and reservoir shorelines reprojected, simplified and tiled for the detailed map | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [PyShp](https://github.com/GeospatialPython/pyshp) and [Shapely](https://github.com/shapely/shapely) | build-time reading and clipping of the shoreline polygons | MIT and BSD 3-Clause |
 | NOAA National Centers for Environmental Information, ETOPO 2022 Global Relief Model (doi:10.25921/fd45-gt74) | Relief WebP tiles, including 15 arc-second detail in Atlantic Canada | Free to use and redistribute |

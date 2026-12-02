@@ -105,9 +105,9 @@ It uses the existing SiteGround secrets and PMTiles reader installed by **Build 
 The workflow builds the shoreline archive from [OpenStreetMap land polygons](https://osmdata.openstreetmap.de/data/land-polygons.html)
 and verifies HTTP byte ranges before switching on the new archive. The currently published archive remains available throughout the build.
 
-The build preserves the lower Amazon and Pará channels using the inland water polygons from the
+The build preserves the Amazon main channel, its upstream reaches and the Pará channels using inland water polygons from the
 [Protomaps basemap of December 1, 2026](https://build.protomaps.com/20261201.pmtiles).
-The extracted and simplified polygons are in `tools/map-data/lower-amazon-water-3857.json.gz`, in Web Mercator.
+The extracted and simplified polygons are in `tools/map-data/amazon-water-3857.json.gz`, in Web Mercator.
 
 In [the map](https://cognitiveoverload.com/#/places?view=map), the browser requests visible coast and lake shoreline
 tiles at zoom levels 6 through 10. Smaller lakes and reservoirs from [HydroLAKES](https://www.hydrosheds.org/products/hydrolakes)

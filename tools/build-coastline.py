@@ -37,7 +37,7 @@ WORLD_RIM = WORLD_BOX.boundary.buffer(1)
 BLOCK_ZOOM = 6
 BLOCK_MARGIN = WORLD / 2 ** min(PILOT_ZOOMS)
 EXTENT = 4096
-LOWER_AMAZON_WATER = Path(__file__).with_name("map-data") / "lower-amazon-water-3857.json.gz"
+AMAZON_WATER = Path(__file__).with_name("map-data") / "amazon-water-3857.json.gz"
 
 
 def tile_xy(lon, lat, zoom):
@@ -303,7 +303,7 @@ def worldwide_tiles(index_path, coverage, lake_index_path=None):
     database_url = index_path.resolve().as_uri() + "?mode=ro"
     lake_database_url = lake_index_path.resolve().as_uri() + "?mode=ro" if lake_index_path else None
     block_count = 4 ** BLOCK_ZOOM
-    with gzip.open(LOWER_AMAZON_WATER, "rt", encoding="utf-8") as source:
+    with gzip.open(AMAZON_WATER, "rt", encoding="utf-8") as source:
         inland_water = shape(json.load(source))
     with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 4, 8)) as pool:
         for zoom in coverage:
