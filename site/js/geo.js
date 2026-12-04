@@ -38,6 +38,8 @@
     'Saint-Pierre-du-Nord Ile Saint-Jean, Acadie, Nouvelle-France': [46.43, -62.58],   // St. Peters, Prince Edward Island
     'Québec, Canada, New, France': [46.81, -71.21],
     // Unqualified names and historical shorthand in the DGFA.
+    'Piney': [48.364, 4.333],   // Piney, Champagne, France
+    'Bayonne': [43.493, -1.473],   // Bayonne, Labourd, France
     'Plaisance': PLACENTIA,
     'Plaisance, Acadie': PLACENTIA,
     'Plaisance, Acadie, Nouvelle-France': PLACENTIA,
