@@ -23,6 +23,9 @@
   const bare = k => k.replace(/^(the )?(colonial|province|colony|colonie|state|etat|county|comte|parish|paroisse|diocese|region|kingdom|royaume|duchy|duche|territory|territoire|dominion)( of| de la| de l| du| des| de| d)? /, '')
     .replace(/ (colony|province|county|parish|territory|state)$/, '').trim();
 
+  const PLACENTIA = [47.242, -53.963];
+  const SAINT_ESPRIT = [45.63784, -60.53610];
+
   /* Places pinned by hand, for names the map cannot settle on its own: the place as written in the file (any capitals
      or accents), then where it is: [latitude, longitude]. Add a line to correct any place. */
   const PINS = {
@@ -34,8 +37,15 @@
     'Baie Egmont Ile Saint-Jean, Acadie, Nouvelle-France': [46.53, -64.13],   // Egmont Bay, Prince Edward Island
     'Saint-Pierre-du-Nord Ile Saint-Jean, Acadie, Nouvelle-France': [46.43, -62.58],   // St. Peters, Prince Edward Island
     'Québec, Canada, New, France': [46.81, -71.21],
-    // in New France, Plaisance is today's Placentia, Newfoundland (the Plaisance in Quebec came later)
-    'Plaisance, Nouvelle-France': [47.244, -53.963],
+    // Unqualified names and historical shorthand in the DGFA.
+    'Plaisance': PLACENTIA,
+    'Plaisance, Acadie': PLACENTIA,
+    'Plaisance, Acadie, Nouvelle-France': PLACENTIA,
+    'Plaisance, Nouvelle-France': PLACENTIA,
+    // DGFA p. 1530 calls this birthplace Notre-Dame de Plaisance.
+    'Plaisance, Ile Royale, Acadie, Nouvelle-France)': PLACENTIA,
+    'Saint-Esprit': SAINT_ESPRIT,
+    'Saint-Esprit, Canada, Nouvelle-France': SAINT_ESPRIT,
     // the Maine of the United States, not the French province
     'Bangor, Penobscot, Maine': [44.80, -68.77],
     // Miquelon, the island off Newfoundland, written with France after it
@@ -59,7 +69,7 @@
   add(['Bas-Canada', 'Lower Canada', 'Canada East', 'Canada-Est', 'Province de Québec', 'Quebec Province'], [46.8, -71.5, 'CA', '10', 'r']);
   add(['Haut-Canada', 'Upper Canada', 'Canada West', 'Canada-Ouest'], [44.0, -79.0, 'CA', '08', 'r']);
   add(['Île Saint-Jean', 'Isle Saint-Jean', "St. John's Island", 'Isle St. John', 'Saint John Island', 'St. John Island', 'Island of St. John'], [46.35, -63.25, 'CA', '09', 'r']);
-  add(['Île Royale', 'Isle Royale', 'Cape Breton', 'Cap-Breton', 'Cape Breton Island', 'Île du Cap-Breton', 'Isle du Cap-Breton'], [46.1, -60.75, 'CA', '07', 'r']);
+  add(['Île Royale', 'Isle Royale', 'Isle Royal', 'Cape Breton', 'Cap-Breton', 'Cape Breton Island', 'Île du Cap-Breton', 'Isle du Cap-Breton'], [46.1, -60.75, 'CA', '07', 'r']);
   add(['Port-Royal', 'Port Royal', 'Annapolis Royale'], [44.745, -65.511, 'CA', '07', 'p']);   // today's Annapolis Royal, so the two names share one bubble
   add(['Beaubassin'], [45.855, -64.29, 'CA', '07', 'p']);
   add(['Grand-Pré', 'Grand Pré', 'Grand-Pre'], [45.104, -64.307, 'CA', '07', 'p']);
@@ -227,9 +237,14 @@
     escocia: 'GB', irlanda: 'IE', alemania: 'DE', nederland: 'NL', deutschland: 'DE', frankreich: 'FR' };
 
   /* Old names that today belong to another place elsewhere, used only when their province is named:
-     [name, country, region code, lat, lon]. Plaisance, Newfoundland is today's Placentia (there is a Plaisance in Quebec). */
+     [name, country, region code, [lat, lon]]. Use the same point for the historical and modern names. */
   const LOCAL = new Map([
-    ['Plaisance', 'CA', '05', 47.244, -53.963]].map(([n, cc, a1, lat, lon]) => [key(n) + '|' + cc + '|' + a1, { lat, lon, name: n, pop: 0 }]));
+    ['Plaisance', 'CA', '05', PLACENTIA],
+    ['Placentia', 'CA', '05', PLACENTIA],
+    ['Saint-Esprit', 'CA', '07', SAINT_ESPRIT],
+    ['Havre Saint-Esprit', 'CA', '07', SAINT_ESPRIT],
+    ['Havre du Saint-Esprit', 'CA', '07', SAINT_ESPRIT],
+  ].map(([n, cc, a1, [lat, lon]]) => [key(n) + '|' + cc + '|' + a1, { lat, lon, name: n, pop: 0 }]));
 
   /* Counties missing from the map's list of regions (GeoNames lists few for Nova Scotia and New Brunswick):
      [name, country, province code, lat, lon] at roughly the middle of each county. */
