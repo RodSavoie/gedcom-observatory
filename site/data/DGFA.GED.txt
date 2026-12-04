@@ -208763,6 +208763,7 @@
 2 NOTE WikiTree other surnames: Leblanc, Le Blanc.
 0 @I2743@ INDI
 1 NAME Marguerite /Boudrot/
+1 _HOME Y
 2 GIVN Marguerite
 2 SURN Boudrot
 1 NAME Marguerite /Boudreau/
