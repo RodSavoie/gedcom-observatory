@@ -380,6 +380,7 @@
     return cc;
   }
 
+  const EXACT_NEAR = 100;   // km: see findPlace
   function findPlace(part, cc, ctx, a1) {
     const h = HISTORIC[key(part)];
     if (h && h[4] === 'p' && !(h[6] && h[2] !== cc)) return { name: part, lat: h[0], lon: h[1] };
@@ -411,10 +412,14 @@
     }
     let best = null;
     if (ctx && ctx.kind !== 'c') {
-      let bd = Infinity;
-      for (const r of rows) { const d = near(ctx, r) - Math.log10(1 + r.pop) * 5 + (r.longer ? 25 : 0) + (r.approx ? 10 : 0); if (d < bd) { bd = d; best = r; } }
       // further than this from the region named: probably another place (inside a named province, anywhere goes)
       const limit = ctx.kind === 'd' ? 120 : inside ? Infinity : ctx.reach || 400;
+      // a place of exactly that name close to the region named beats a longer one: "Saint-Malo, Bretagne" is the port,
+      // not Saint-Malo-des-Trois-Fontaines near the middle of Brittany (Rod, 2026-12-06). Further out, the longer name
+      // may be what was meant ("Saint-Laurent, Île d'Orléans" is Saint-Laurent-de-l'Île-d'Orléans).
+      if (rows.some(r => !r.longer && !r.approx && near(ctx, r) <= Math.min(limit, EXACT_NEAR))) rows = rows.filter(r => !r.longer);
+      let bd = Infinity;
+      for (const r of rows) { const d = near(ctx, r) - Math.log10(1 + r.pop) * 5 + (r.longer ? 25 : 0) + (r.approx ? 10 : 0); if (d < bd) { bd = d; best = r; } }
       if (best && near(ctx, best) > limit) { const at = k.lastIndexOf(' de '); return at > 0 ? findPlace(k.slice(at + 4), cc, ctx, a1) : null; }
     } else { rows = rows.filter(r => !r.longer); best = rows.length ? rows.reduce((a, b) => (b.pop > a.pop ? b : a)) : null; }
     return best;
