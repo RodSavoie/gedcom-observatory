@@ -110,6 +110,8 @@
   add(['Plattenville'], [29.995, -91.033, 'US', 'LA', 'p']);
   add(['Port Toulouse', 'Port-Toulouse'], [45.655, -60.87, 'CA', '07', 'p']);
   add(['Sillery'], [46.77, -71.25, 'CA', '10', 'p']);
+  // Ville-Marie, the French settlement that became Montréal, not today's Ville-Marie in Témiscamingue (same spot as Montréal, so they share one bubble) (Rod, 2026-12-06)
+  add(['Ville-Marie', 'Ville Marie', 'Villemarie'], [45.509, -73.588, 'CA', '10', 'p']);
   add(['Pointe-de-Lévy', 'Pointe-Lévy', 'Pointe de Levy'], [46.8, -71.18, 'CA', '10', 'p']);
   add(['Richibouctou-Village'], [46.656, -64.759, 'CA', '04', 'p']);
   add(['Richibouctou'], [46.681, -64.88, 'CA', '04', 'p']);
@@ -539,6 +541,23 @@
     getJSON(BASE + 'rivers-detail.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null)   // without it, Natural Earth's rivers stay
   ]).then(([w, rivers]) => { if (rivers) w.detailRivers = rivers; return (detailMap = w); }).catch(() => null));   // if it fails, the light map stays
   FO.geoDetailReady = () => detailMap;
+
+  /* Water areas close up (OpenStreetMap, built by tools/build-map-water.py): wide rivers, reservoirs and lakes the coastline
+     and HydroLAKES leave out. Fetched once, the first time someone zooms in that far; resolves to a FeatureCollection or null.
+     Each polygon is a list of rings [x0, y0, dx1, dy1, ...] in 1/q degree, outer ring clockwise as d3 wants it. */
+  const WATER_VERSION = 1;
+  let water = null;
+  const ringOf = (r, q) => {
+    const c = [];
+    let x = r[0], y = r[1];
+    c.push([x / q, y / q]);
+    for (let i = 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; c.push([x / q, y / q]); }
+    return c;
+  };
+  FO.geoWater = () => water || (water = getJSON(BASE + 'water-detail.json?v=' + WATER_VERSION).then(j => ({
+    type: 'FeatureCollection',
+    features: j.polys.map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: p.map(r => ringOf(r, j.q)) } }))
+  })).catch(() => null));
 
   /* Load what a list of places needs; resolves to {world, locate} */
   FO.geoLoad = function (places) {

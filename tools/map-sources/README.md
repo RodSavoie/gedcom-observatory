@@ -11,3 +11,9 @@ The other sources are npm packages and a Natural Earth file; see the top of `../
 https://www.hydrosheds.org/products/hydrorivers. `../build-map-rivers.py` makes `site/data/map/rivers-detail.json` from it:
 the detailed rivers drawn instead of Natural Earth's in Atlantic Canada, New England, the St. Lawrence and Louisiana.
 It is a large download (66 MB) and need not be committed.
+
+`new-brunswick-*-free.shp.zip`, `nova-scotia-*-free.shp.zip`, `prince-edward-island-*-free.shp.zip`: OpenStreetMap
+extracts from Geofabrik (https://download.geofabrik.de/north-america/canada.html), ODbL. `../build-map-water.py` makes
+`site/data/map/water-detail.json` from their water areas: rivers wide enough to be areas (the Petitcodiac at Moncton),
+reservoirs and lakes, drawn in the sea's colour close up. Other provinces or states can be added to the same command.
+They are large downloads (20 to 180 MB each) and need not be committed.

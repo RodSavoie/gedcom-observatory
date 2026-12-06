@@ -10,10 +10,11 @@
   const LAND = '#F7F4EE', COAST = '#B9B09F', BORDER = '#C2B9A9';   // borders a tad darker than before (#CFC7B8), so they hold up over the relief
   const FRAME = COAST, FRAME_OPACITY = 0.9;   // the faint border around the map
   const WATER = '#FFFFFF', WATER_OPACITY = 0.22;
-  const RIVER = '#7F9CB4', RIVER_OPACITY = 0.75;   // rivers, in the blue of the sea's depths: the greatest always shown, smaller ones as you zoom in
+  const RIVER = '#7F9CB4', RIVER_OPACITY = 0.5;   // rivers, in the blue of the sea's depths: the greatest always shown, smaller ones as you zoom in
+  const WATER_FROM = 24;   // zoom from which wide rivers, reservoirs and ponds show as water (data/map/water-detail.json)
   const DETAIL_FROM = 2;   // zoom from which the finer coastlines and borders are fetched and drawn (data/map/world-detail.json)
   const RIVER_TIERS = [   // [largest rank in the tier (0 = greatest river), line width, zoom from which it shows]
-    [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 4], [13, 0.55, 12]];   // rank 13: the smaller detailed rivers (1 to 10 m3/s), close up
+    [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 5], [13, 0.5, 24]];   // rank 13: the smaller detailed rivers (1 to 10 m3/s), only close up
   const BIRTH = C.teal, DEATH = C.red;
   const BUBBLE_OPACITY = 0.5;      // fill of a bubble (0 to 1)
   const MAX_R = 30;                // the biggest bubble's radius, in pixels, before zooming
@@ -189,6 +190,7 @@
       }
       want.forEach(file => { if (!loaded[file]) refreshLayer(file); });
       let current = null, oldLabels = [];
+      let waterShape = null, waterAsked = false;   // the water areas close up, once fetched
       // the layers' shapes do not change with the coastline, so they are worked out once and kept for later drawings
       const shapes = new Map();
       const once = (key, make) => { if (!shapes.has(key)) shapes.set(key, make()); return shapes.get(key); };
@@ -381,6 +383,9 @@
           oldLabels = old.labels;
           oldMesh = old.mesh;
         }
+        // wide rivers, reservoirs and ponds, close up: the land is wiped away there and the sea's colour put back
+        if (waterShape) add(waterShape, { erase: true, fill: coloured ? SEA : WATER, alpha: coloured ? 1 : WATER_OPACITY,
+          stroke: COAST, strokeAlpha: 0.6, width: 0.4, clip: true, from: WATER_FROM });
         if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6, lakeOutline: true });
         if (w.objects.rivers) {
           let all = topojson.feature(w, w.objects.rivers).features;
@@ -406,6 +411,13 @@
         if (labelG) { labels(now); paint(); }
       }
       function paintShape(it, scale, geometry = it.p) {
+        if (it.erase) {   // clear what is under the shape (land, relief), so the fill below matches the sea
+          ctx.save();
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.globalAlpha = 1;
+          ctx.fill(geometry);
+          ctx.restore();
+        }
         if (it.fill) {
           ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
           ctx.fillStyle = it.fill;
@@ -485,6 +497,15 @@
       let fine = FO.geoDetailReady && FO.geoDetailReady();
       let labelG = null, now = d3.zoomIdentity;
       drawBase(fine || world);
+      const wantWater = () => {
+        if (waterAsked || !FO.geoWater) return;
+        waterAsked = true;
+        FO.geoWater().then(fc => {
+          if (!fc || (o.cancelled && o.cancelled(token)) || !under.isConnected) return;
+          waterShape = shape(path(fc));
+          drawBase(current);
+        });
+      };
       const wantDetail = () => {
         if (fine || !FO.geoDetail) return;
         fine = true;
@@ -604,6 +625,7 @@
         if (t.k !== lastK) { lastK = t.k; dots.forEach(([c, s]) => c.setAttribute('r', Math.max(2.5, r0(s.n)) / Math.sqrt(t.k))); }
         paint();
         if (t.k >= DETAIL_FROM) wantDetail();
+        if (t.k >= WATER_FROM * 0.6) wantWater();
         labels(t); ui.untip();
       }
       // zoomed out, the world fills the frame from top to bottom and goes no smaller (east and west it wraps)

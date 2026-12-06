@@ -1,0 +1,75 @@
+"""Builds site/data/map/water-detail.json: rivers wide enough to be areas, reservoirs and lakes, for the map in "Where They
+Lived", drawn in the sea's colour once someone zooms in close. The OSM coastline stops at the mouth of tidal rivers and
+HydroLAKES leaves out many reservoirs, so without this layer the wide Petitcodiac at Moncton, or Turtle Creek Reservoir,
+show only as a thin river line. Nothing here runs on the website.
+
+Source: OpenStreetMap water areas (gis_osm_water_a_free_1) from Geofabrik's free shapefiles, ODbL,
+  https://download.geofabrik.de/north-america/canada.html -> <province>-<date>-free.shp.zip, into tools/map-sources/
+Run from this folder:
+  pip install pyshp shapely
+  python build-map-water.py ../site/data/map map-sources/new-brunswick-*-free.shp.zip map-sources/nova-scotia-*-free.shp.zip ...
+
+Kept: OSM fclass water, riverbank and reservoir (no wetlands, no docks) of MIN_HA hectares or more and, for long thin
+shapes, at least MIN_WIDTH metres wide on average (narrower streams are already HydroRIVERS lines). Each polygon is
+simplified, its rings wound the way d3 wants them (outer ring clockwise), rounded to 1/q degree and delta-encoded:
+  {"q": q, "polys": [[[x0, y0, dx1, dy1, ...], hole, ...], ...]}
+Overlapping provinces repeat a few border lakes; drawn twice in the same colour, that does not show.
+"""
+import io, json, math, sys, zipfile
+from pathlib import Path
+import shapefile
+from shapely.geometry import shape, Polygon, MultiPolygon
+from shapely.geometry.polygon import orient
+from shapely.validation import make_valid
+
+OUT = Path(sys.argv[1])
+SRCS = [Path(p) for p in sys.argv[2:]]
+KEEP = {'water', 'riverbank', 'reservoir'}
+MIN_HA = 5           # smaller ponds would not show at the zoom where this layer appears
+MIN_WIDTH = 50       # metres: a stream narrower than this stays a line
+TOLERANCE = 0.0004   # degrees (about 40 m; under half a pixel at the deepest zoom)
+Q = 4000             # positions rounded to 1/4000 degree (about 25 m)
+BASE = 'gis_osm_water_a_free_1'
+
+def hectares(g):
+    return g.area * 111.32 ** 2 * math.cos(math.radians(g.centroid.y)) * 100
+
+def width(g):
+    # average width of a long shape, in metres: twice its area over its outline
+    k = 111320 * math.cos(math.radians(g.centroid.y))
+    return 2 * g.area * 111320 * k / max(g.length * (111320 + k) / 2, 1)
+
+def ring(coords):
+    pts = [(round(x * Q), round(y * Q)) for x, y in coords]
+    out = [pts[0]]
+    for p in pts[1:]:
+        if p != out[-1]: out.append(p)
+    if len(out) < 4: return None
+    flat = [out[0][0], out[0][1]]
+    for (x0, y0), (x1, y1) in zip(out, out[1:]): flat += [x1 - x0, y1 - y0]
+    return flat
+
+polys, seen = [], set()
+for src in SRCS:
+    z = zipfile.ZipFile(src)
+    r = shapefile.Reader(shp=io.BytesIO(z.read(BASE + '.shp')), shx=io.BytesIO(z.read(BASE + '.shx')), dbf=io.BytesIO(z.read(BASE + '.dbf')))
+    kept = 0
+    for sr in r.iterShapeRecords():
+        if sr.record['fclass'] not in KEEP or sr.record['osm_id'] in seen: continue
+        g = shape(sr.shape.__geo_interface__)
+        if not g.is_valid: g = make_valid(g)
+        if hectares(g) < MIN_HA: continue
+        seen.add(sr.record['osm_id'])
+        g = g.simplify(TOLERANCE, preserve_topology=True)
+        parts = [g] if isinstance(g, Polygon) else [p for p in getattr(g, 'geoms', []) if isinstance(p, Polygon)]
+        for p in parts:
+            if p.is_empty or hectares(p) < MIN_HA / 2 or width(p) < MIN_WIDTH: continue
+            p = orient(p, sign=-1.0)   # outer ring clockwise, holes anticlockwise: what d3 expects
+            rings = [ring(p.exterior.coords)] + [ring(h.coords) for h in p.interiors if hectares(Polygon(h)) >= 1]
+            if rings[0] is None: continue
+            polys.append([x for x in rings if x]); kept += 1
+    print(src.name, kept, 'polygons')
+
+out = OUT / 'water-detail.json'
+out.write_text(json.dumps({'q': Q, 'polys': polys}, separators=(',', ':')))
+print(out, len(polys), 'polygons', sum(len(x) for p in polys for x in p) // 2, 'points', round(out.stat().st_size / 1e6, 2), 'MB')
