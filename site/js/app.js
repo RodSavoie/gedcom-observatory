@@ -293,6 +293,16 @@
       if (kids.length > 12) dd.append(el('li', { class: 'muted', text: T('…and {x} more children', { x: kids.length - 12 }) }));
       row(sp ? (kids.length ? T('Spouse and {length}{x}', { length: kids.length, x: kids.length === 1 ? T(' child') : T(' children') }) : T('Spouse')) : T('Children'), dd);
     });
+    if (!p.hidden && p.dgfa && p.dgfa.length) {
+      // the DGFA notices that mention this person: notice, role and page, so the entry can be found in the book
+      const ROLE = { head: T('head of the family'), wife: T('wife'), child: T('child'), individual: T('own entry'), relocated: T('entry moved here') };
+      const dd = el('ul');
+      p.dgfa.forEach(a => {
+        const role = a.with ? (a.role === 'husband' ? T('husband of {name}', { name: a.with }) : a.role === 'wife' ? T('wife of {name}', { name: a.with }) : T('spouse of {name}', { name: a.with })) : (ROLE[a.role] || a.role);
+        dd.append(el('li', { text: [a.notice, role, a.page && T('p. {page}', { page: a.page }), a.supp && T('in White’s corrections')].filter(Boolean).join(' · ') }));
+      });
+      row(T('In the DGFA'), dd);
+    }
     inn.append(dl);
     const acts = el('div', { class: 'acts' });
     if (p !== s.home) acts.append(ui.button(T('Make home person'), () => FO.setHome(p)));

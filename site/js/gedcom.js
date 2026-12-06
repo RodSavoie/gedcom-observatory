@@ -234,6 +234,7 @@
             case '_LIVING': cur.flagLiving = /^y/i.test(val.trim()); cur.flagNotLiving = /^n/i.test(val.trim()); break;
             case '_HOME': cur.flagHome = /^y/i.test(val.trim()); break;
             case '_PRIVATE': cur.flagPrivate = /^y/i.test(val.trim()); break;   // a profile its source keeps private (WikiTree stand-ins)
+            case '_DGFA': (cur.dgfa || (cur.dgfa = [])).push({ notice: val.trim(), role: '', with: '', page: '', supp: false }); break;   // a DGFA notice the person appears in (a citation, no text)
           }
         } else if (kind === 'F') {
           switch (tag) {
@@ -250,6 +251,9 @@
       } else if (lvl === 2 && ev) {
         if (tag === 'DATE' && !ev.date) ev.date = FO.parseDate(val);
         else if (tag === 'PLAC' && !ev.place) ev.place = val.trim() || null;
+      } else if (lvl === 2 && kind === 'I' && l1 === '_DGFA' && cur.dgfa) {
+        const a = cur.dgfa[cur.dgfa.length - 1];
+        if (tag === 'ROLE') a.role = val.trim(); else if (tag === '_WITH') a.with = val.trim(); else if (tag === 'PAGE') a.page = val.trim(); else if (tag === '_SUPP') a.supp = /^y/i.test(val.trim());
       } else if (lvl === 2 && kind === 'I' && l1 === 'NAME') {
         if (tag === 'GIVN' && val.trim() && !cur.given) cur.given = val.trim();
         else if (tag === 'SURN' && val.trim() && !cur.surname) cur.surname = val.trim();
@@ -329,7 +333,7 @@
           // the home person keeps a name and a birth year, nothing else
           if (p.b) p.b = { date: p.b.date && p.b.date.y ? { raw: '' + p.b.date.y, y: p.b.date.y, m: null, d: null, q: null, text: '' + p.b.date.y } : null, place: null };
         } else {
-          p.hidden = true; p.given = p.flagPrivate ? 'Private' : 'Living'; p.surname = ''; p.b = null; p.d = null; p.by = null; p.dy = null; p.url = null;
+          p.hidden = true; p.given = p.flagPrivate ? 'Private' : 'Living'; p.surname = ''; p.b = null; p.d = null; p.by = null; p.dy = null; p.url = null; p.dgfa = null;
         }
       }
       p.name = p.flagPrivate ? T('Private') : p.hidden ? T('Living person') : ((p.given + ' ' + p.surname).trim() || T('Unknown'));
