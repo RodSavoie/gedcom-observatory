@@ -521,7 +521,23 @@
 
   /* The finer base map, fetched once, the first time someone zooms in; resolves to the map, or null if it is missing */
   let detail = null, detailMap = null;
-  FO.geoDetail = () => detail || (detail = getJSON(BASE + 'world-detail.json?v=' + MAP_VERSION).then(w => (detailMap = w)).catch(() => null));   // if it fails, the light map stays
+  /* Detailed rivers where the families lived (HydroRIVERS, built by tools/build-map-rivers.py): the boxes they cover and
+     each river as [rank, x0, y0, dx1, dy1, ...] in 1/q degree. Inside the boxes they replace Natural Earth's rivers. */
+  const RIVERS_VERSION = 1;
+  const decodeRivers = j => {
+    const q = j.q || 10000;
+    return { boxes: j.boxes, features: j.lines.map(l => {
+      const c = [];
+      let x = l[1], y = l[2];
+      c.push([x / q, y / q]);
+      for (let i = 3; i < l.length; i += 2) { x += l[i]; y += l[i + 1]; c.push([x / q, y / q]); }
+      return { type: 'Feature', properties: { r: l[0] }, geometry: { type: 'LineString', coordinates: c } };
+    }) };
+  };
+  FO.geoDetail = () => detail || (detail = Promise.all([
+    getJSON(BASE + 'world-detail.json?v=' + MAP_VERSION),
+    getJSON(BASE + 'rivers-detail.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null)   // without it, Natural Earth's rivers stay
+  ]).then(([w, rivers]) => { if (rivers) w.detailRivers = rivers; return (detailMap = w); }).catch(() => null));   // if it fails, the light map stays
   FO.geoDetailReady = () => detailMap;
 
   /* Load what a list of places needs; resolves to {world, locate} */

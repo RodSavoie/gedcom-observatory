@@ -10,10 +10,10 @@
   const LAND = '#F7F4EE', COAST = '#B9B09F', BORDER = '#C2B9A9';   // borders a tad darker than before (#CFC7B8), so they hold up over the relief
   const FRAME = COAST, FRAME_OPACITY = 0.9;   // the faint border around the map
   const WATER = '#FFFFFF', WATER_OPACITY = 0.22;
-  const RIVER = COAST, RIVER_OPACITY = 0.5;   // rivers: the greatest always shown, smaller ones as you zoom in
+  const RIVER = '#7F9CB4', RIVER_OPACITY = 0.75;   // rivers, in the blue of the sea's depths: the greatest always shown, smaller ones as you zoom in
   const DETAIL_FROM = 2;   // zoom from which the finer coastlines and borders are fetched and drawn (data/map/world-detail.json)
   const RIVER_TIERS = [   // [largest rank in the tier (0 = greatest river), line width, zoom from which it shows]
-    [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 4]];   // a light wash over the sea and lakes, so the map stands apart from the page
+    [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 4], [13, 0.55, 12]];   // rank 13: the smaller detailed rivers (1 to 10 m3/s), close up
   const BIRTH = C.teal, DEATH = C.red;
   const BUBBLE_OPACITY = 0.5;      // fill of a bubble (0 to 1)
   const MAX_R = 30;                // the biggest bubble's radius, in pixels, before zooming
@@ -171,7 +171,7 @@
       }
       const worldNorth = proj([0, 0])[1] - worldW / 2;
       const coastTiles = FO.coastlineTiles?.(x0, worldNorth, worldW, W, H, repaintTiles);
-      let coastCredit, lakeCredit = false;
+      let coastCredit, lakeCredit = false, riverCredit = false;
       function useTiles(manifest) {
         drawTiles = FO.hillshadeTiles(manifest, worldW, worldNorth, repaintTiles);
       }
@@ -383,7 +383,15 @@
         }
         if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6, lakeOutline: true });
         if (w.objects.rivers) {
-          const all = topojson.feature(w, w.objects.rivers).features;
+          let all = topojson.feature(w, w.objects.rivers).features;
+          const dr = w.detailRivers;
+          if (dr) {
+            // inside the detailed areas, HydroRIVERS replaces Natural Earth's rivers (a river that only partly enters one is kept)
+            const inside = ([x, y]) => dr.boxes.some(b => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
+            const coords = g => g.type === 'LineString' ? g.coordinates : g.coordinates.flat();
+            all = all.filter(f => !f.geometry || !coords(f.geometry).every(inside)).concat(dr.features);
+            if (!riverCredit) { riverCredit = true; updateCredit(); }
+          }
           let lo = -1;
           for (const [hi, width, from] of RIVER_TIERS) {
             const fs = all.filter(f => f.properties.r > lo && f.properties.r <= hi); lo = hi;
@@ -648,11 +656,15 @@
           line.append(attribution, download);
           credit.append(line);
         }
-        if (lakeCredit) {
+        if (lakeCredit || riverCredit) {
           const line = svg('tspan', { x: 12, dy: 13 });
-          const attribution = svg('a', { href: 'https://www.hydrosheds.org/products/hydrolakes', target: '_blank', rel: 'noopener' });
-          attribution.textContent = 'HydroLAKES (CC BY 4.0)';
-          line.append(attribution);
+          const parts = [lakeCredit && ['HydroLAKES', 'https://www.hydrosheds.org/products/hydrolakes'], riverCredit && ['HydroRIVERS', 'https://www.hydrosheds.org/products/hydrorivers']].filter(Boolean);
+          parts.forEach(([name, href], i) => {
+            const attribution = svg('a', { href, target: '_blank', rel: 'noopener' });
+            attribution.textContent = name + (i === parts.length - 1 ? ' (CC BY 4.0)' : '');
+            if (i) line.append(', ');
+            line.append(attribution);
+          });
           credit.append(line);
         }
       }
