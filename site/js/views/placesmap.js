@@ -12,6 +12,7 @@
   const WATER = '#FFFFFF', WATER_OPACITY = 0.22;
   const RIVER = '#7F9CB4', RIVER_OPACITY = 0.5;   // rivers, in the blue of the sea's depths: the greatest always shown, smaller ones as you zoom in
   const WATER_FROM = 24;   // zoom from which wide rivers, reservoirs and ponds show as water (data/map/water-detail.json)
+  const WATER_BIG_FROM = 6;   // zoom from which the great waters show as water: the St. Lawrence, the rivers around Montreal (data/map/water-big.json)
   const DETAIL_FROM = 2;   // zoom from which the finer coastlines and borders are fetched and drawn (data/map/world-detail.json)
   const RIVER_TIERS = [   // [largest rank in the tier (0 = greatest river), line width, zoom from which it shows]
     [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 5], [13, 0.5, 24]];   // rank 13: the smaller detailed rivers (1 to 10 m3/s), only close up
@@ -191,6 +192,7 @@
       want.forEach(file => { if (!loaded[file]) refreshLayer(file); });
       let current = null, oldLabels = [];
       let waterShape = null, waterAsked = false;   // the water areas close up, once fetched
+      let waterBigShape = null, waterBigAsked = false;   // the great waters, once fetched
       // the layers' shapes do not change with the coastline, so they are worked out once and kept for later drawings
       const shapes = new Map();
       const once = (key, make) => { if (!shapes.has(key)) shapes.set(key, make()); return shapes.get(key); };
@@ -383,9 +385,6 @@
           oldLabels = old.labels;
           oldMesh = old.mesh;
         }
-        // wide rivers, reservoirs and ponds, close up: the land is wiped away there and the sea's colour put back
-        if (waterShape) add(waterShape, { erase: true, fill: coloured ? SEA : WATER, alpha: coloured ? 1 : WATER_OPACITY,
-          stroke: COAST, strokeAlpha: 0.6, width: 0.4, clip: true, from: WATER_FROM });
         if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6, lakeOutline: true });
         if (w.objects.rivers) {
           let all = topojson.feature(w, w.objects.rivers).features;
@@ -400,9 +399,16 @@
           let lo = -1;
           for (const [hi, width, from] of RIVER_TIERS) {
             const fs = all.filter(f => f.properties.r > lo && f.properties.r <= hi); lo = hi;
-            if (fs.length) add(path({ type: 'FeatureCollection', features: fs }), { stroke: RIVER, strokeAlpha: RIVER_OPACITY, width, round: true, from });
+            // drawn on land only, so no river line runs across a lake, the sea or a tidal river the coastline already shows as water
+            if (fs.length) add(path({ type: 'FeatureCollection', features: fs }), { stroke: RIVER, strokeAlpha: RIVER_OPACITY, width, round: true, from, clip: true });
           }
         }
+        // after the rivers, so their lines vanish under it: the great waters from further out, then wide rivers, reservoirs
+        // and ponds close up. The land is wiped away there and the sea's colour put back
+        if (waterBigShape) add(waterBigShape, { erase: true, fill: coloured ? SEA : WATER, alpha: coloured ? 1 : WATER_OPACITY,
+          stroke: COAST, strokeAlpha: 0.6, width: 0.4, clip: true, from: WATER_BIG_FROM });
+        if (waterShape) add(waterShape, { erase: true, fill: coloured ? SEA : WATER, alpha: coloured ? 1 : WATER_OPACITY,
+          stroke: COAST, strokeAlpha: 0.6, width: 0.4, clip: true, from: WATER_FROM });
         add(path(topojson.mesh(w, w.objects.provinces, (a, b) => a !== b)), { stroke: BORDER, width: 0.9, dash: [4, 2] });   // Canadian provinces and US states
         add(path(topojson.mesh(w, w.objects.countries, (a, b) => a !== b)), { stroke: BORDER, width: 1.15 });
         if (oldMesh) add(oldMesh, { stroke: OLD_LINE, strokeAlpha: 0.75, width: 1.3, dash: [5, 3], round: true });
@@ -503,6 +509,15 @@
         FO.geoWater().then(fc => {
           if (!fc || (o.cancelled && o.cancelled(token)) || !under.isConnected) return;
           waterShape = shape(path(fc));
+          drawBase(current);
+        });
+      };
+      const wantWaterBig = () => {
+        if (waterBigAsked || !FO.geoWater) return;
+        waterBigAsked = true;
+        FO.geoWater('big').then(fc => {
+          if (!fc || (o.cancelled && o.cancelled(token)) || !under.isConnected) return;
+          waterBigShape = shape(path(fc));
           drawBase(current);
         });
       };
@@ -625,6 +640,7 @@
         if (t.k !== lastK) { lastK = t.k; dots.forEach(([c, s]) => c.setAttribute('r', Math.max(2.5, r0(s.n)) / Math.sqrt(t.k))); }
         paint();
         if (t.k >= DETAIL_FROM) wantDetail();
+        if (t.k >= WATER_BIG_FROM * 0.6) wantWaterBig();
         if (t.k >= WATER_FROM * 0.6) wantWater();
         labels(t); ui.untip();
       }

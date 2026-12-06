@@ -1,5 +1,6 @@
-"""Builds site/data/map/water-detail.json: rivers wide enough to be areas, reservoirs and lakes, for the map in "Where They
-Lived", drawn in the sea's colour once someone zooms in close. The OSM coastline stops at the mouth of tidal rivers and
+"""Builds site/data/map/water-big.json and water-detail.json: rivers wide enough to be areas, reservoirs and lakes, for the
+map in "Where They Lived", drawn in the sea's colour. water-big.json holds the great waters (the St. Lawrence, the rivers
+around Montreal, the big lakes), shown from far out; water-detail.json holds the rest, shown only close up. The OSM coastline stops at the mouth of tidal rivers and
 HydroLAKES leaves out many reservoirs, so without this layer the wide Petitcodiac at Moncton, or Turtle Creek Reservoir,
 show only as a thin river line. Nothing here runs on the website.
 
@@ -8,14 +9,17 @@ Source: OpenStreetMap water areas (gis_osm_water_a_free_1) from Geofabrik's free
 Run from this folder:
   pip install pyshp shapely
   python build-map-water.py ../site/data/map map-sources/new-brunswick-*-free.shp.zip map-sources/nova-scotia-*-free.shp.zip ...
+  (quebec-*-free.shp.zip and ontario-*-free.shp.zip can be added; only the parts in BOXES below are taken from them)
 
 Kept: OSM fclass water, riverbank and reservoir (no wetlands, no docks) of MIN_HA hectares or more and, for long thin
 shapes, at least MIN_WIDTH metres wide on average (narrower streams are already HydroRIVERS lines). Each polygon is
 simplified, its rings wound the way d3 wants them (outer ring clockwise), rounded to 1/q degree and delta-encoded:
   {"q": q, "polys": [[[x0, y0, dx1, dy1, ...], hole, ...], ...]}
+A polygon goes to water-big.json if it is BIG_KM2 or more, or if its name matches BIG_NAMES (so that a great river cut into
+small pieces in OpenStreetMap is not left patchy from far out).
 Overlapping provinces repeat a few border lakes; drawn twice in the same colour, that does not show.
 """
-import io, json, math, sys, zipfile
+import io, json, math, re, sys, zipfile
 from pathlib import Path
 import shapefile
 from shapely.geometry import shape, Polygon, MultiPolygon
@@ -30,6 +34,17 @@ MIN_WIDTH = 50       # metres: a stream narrower than this stays a line
 TOLERANCE = 0.0004   # degrees (about 40 m; under half a pixel at the deepest zoom)
 Q = 4000             # positions rounded to 1/4000 degree (about 25 m)
 BASE = 'gis_osm_water_a_free_1'
+BIG_KM2 = 20         # a water area this large (km2) is shown from far out (water-big.json)
+BIG_NAMES = re.compile(r"saint-laurent|saint laurent|st\.? lawrence|rivi[eè]re des prairies|mille[- ][iî]les|lac saint-pierre|"
+                       r"lac saint-louis|deux[- ]montagnes|lac saint-fran[cç]ois|rivi[eè]re richelieu|rivi[eè]re saint-jean|saint john river", re.I)
+# Large provinces: only the parts inside these boxes are kept (west, south, east, north, in degrees), so the map does not
+# carry every lake of Quebec. A source whose file name starts with a key here is filtered; the others are kept whole.
+BOXES = {
+    'quebec': [(-74.8, 44.95, -69.6, 47.3),     # the St. Lawrence valley, Lac Saint-François to Île d'Orléans, with the Richelieu
+               (-70.6, 46.7, -67.0, 49.4),      # the lower St. Lawrence: Côte-du-Sud, Kamouraska, Rimouski, the north shore
+               (-62.1, 47.15, -61.3, 47.8)],    # the Magdalen Islands
+    'ontario': [(-77.0, 43.9, -74.3, 45.6)],    # the St. Lawrence from Kingston to Cornwall
+}
 
 def hectares(g):
     return g.area * 111.32 ** 2 * math.cos(math.radians(g.centroid.y)) * 100
@@ -49,17 +64,32 @@ def ring(coords):
     for (x0, y0), (x1, y1) in zip(out, out[1:]): flat += [x1 - x0, y1 - y0]
     return flat
 
-polys, seen = [], set()
+def boxes_for(src):
+    for k, v in BOXES.items():
+        if src.name.lower().startswith(k): return v
+    return None
+
+def touches(bbox, boxes):
+    x0, y0, x1, y1 = bbox
+    return any(x0 <= b[2] and x1 >= b[0] and y0 <= b[3] and y1 >= b[1] for b in boxes)
+
+def km2(g):
+    return hectares(g) / 100
+
+polys, big, seen = [], [], set()
 for src in SRCS:
+    boxes = boxes_for(src)
     z = zipfile.ZipFile(src)
     r = shapefile.Reader(shp=io.BytesIO(z.read(BASE + '.shp')), shx=io.BytesIO(z.read(BASE + '.shx')), dbf=io.BytesIO(z.read(BASE + '.dbf')))
     kept = 0
     for sr in r.iterShapeRecords():
         if sr.record['fclass'] not in KEEP or sr.record['osm_id'] in seen: continue
+        if boxes and not touches(sr.shape.bbox, boxes): continue
         g = shape(sr.shape.__geo_interface__)
         if not g.is_valid: g = make_valid(g)
         if hectares(g) < MIN_HA: continue
         seen.add(sr.record['osm_id'])
+        great = km2(g) >= BIG_KM2 or bool(BIG_NAMES.search(sr.record['name'] or ''))
         g = g.simplify(TOLERANCE, preserve_topology=True)
         parts = [g] if isinstance(g, Polygon) else [p for p in getattr(g, 'geoms', []) if isinstance(p, Polygon)]
         for p in parts:
@@ -67,9 +97,10 @@ for src in SRCS:
             p = orient(p, sign=-1.0)   # outer ring clockwise, holes anticlockwise: what d3 expects
             rings = [ring(p.exterior.coords)] + [ring(h.coords) for h in p.interiors if hectares(Polygon(h)) >= 1]
             if rings[0] is None: continue
-            polys.append([x for x in rings if x]); kept += 1
+            (big if great else polys).append([x for x in rings if x]); kept += 1
     print(src.name, kept, 'polygons')
 
-out = OUT / 'water-detail.json'
-out.write_text(json.dumps({'q': Q, 'polys': polys}, separators=(',', ':')))
-print(out, len(polys), 'polygons', sum(len(x) for p in polys for x in p) // 2, 'points', round(out.stat().st_size / 1e6, 2), 'MB')
+for name, ps in (('water-big.json', big), ('water-detail.json', polys)):
+    out = OUT / name
+    out.write_text(json.dumps({'q': Q, 'polys': ps}, separators=(',', ':')))
+    print(out, len(ps), 'polygons', sum(len(x) for p in ps for x in p) // 2, 'points', round(out.stat().st_size / 1e6, 2), 'MB')

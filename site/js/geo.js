@@ -547,11 +547,13 @@
   ]).then(([w, rivers]) => { if (rivers) w.detailRivers = rivers; return (detailMap = w); }).catch(() => null));   // if it fails, the light map stays
   FO.geoDetailReady = () => detailMap;
 
-  /* Water areas close up (OpenStreetMap, built by tools/build-map-water.py): wide rivers, reservoirs and lakes the coastline
-     and HydroLAKES leave out. Fetched once, the first time someone zooms in that far; resolves to a FeatureCollection or null.
+  /* Water areas (OpenStreetMap, built by tools/build-map-water.py): wide rivers, reservoirs and lakes the coastline
+     and HydroLAKES leave out. which: 'big' for the great waters shown from far out (water-big.json: the St. Lawrence, the
+     rivers around Montreal), 'detail' for the rest, shown close up (water-detail.json). Each file is fetched once, the first
+     time someone zooms in that far; resolves to a FeatureCollection, or null if the file is missing.
      Each polygon is a list of rings [x0, y0, dx1, dy1, ...] in 1/q degree, outer ring clockwise as d3 wants it. */
-  const WATER_VERSION = 1;
-  let water = null;
+  const WATER_VERSION = 2;
+  const water = {};
   const ringOf = (r, q) => {
     const c = [];
     let x = r[0], y = r[1];
@@ -559,7 +561,7 @@
     for (let i = 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; c.push([x / q, y / q]); }
     return c;
   };
-  FO.geoWater = () => water || (water = getJSON(BASE + 'water-detail.json?v=' + WATER_VERSION).then(j => ({
+  FO.geoWater = (which = 'detail') => water[which] || (water[which] = getJSON(BASE + 'water-' + which + '.json?v=' + WATER_VERSION).then(j => ({
     type: 'FeatureCollection',
     features: j.polys.map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: p.map(r => ringOf(r, j.q)) } }))
   })).catch(() => null));
