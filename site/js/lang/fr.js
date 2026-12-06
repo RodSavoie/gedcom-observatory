@@ -655,7 +655,7 @@ window.FO.DICT = {
   "men": "hommes",
   "women": "femmes",
   "First names through the eras": "Les prénoms au fil des époques",
-  "The four most common first names for men (blue outline) and women (pink outline) in each era, with how many carried each, counting the whole given name (Jean Baptiste and Jean-Baptiste are one name). Eras are fitted so each holds about a fifth of the tree.": "Les quatre prénoms les plus fréquents chez les hommes (contour bleu) et chez les femmes (contour rose) à chaque époque, avec le nombre de personnes qui les portaient, en comptant le prénom en entier (Jean Baptiste et Jean-Baptiste sont un seul prénom). Les époques sont découpées pour que chacune contienne environ le cinquième de l’arbre.",
+  "The four most common first names for men (blue outline) and women (pink outline) in each era, with how many carried each, counting the whole given name (Jean Baptiste and Jean-Baptiste are one name, and so are Marie Josèphe and Marie-Josèphe). Eras are fitted so each holds about a fifth of the tree.": "Les quatre prénoms les plus fréquents chez les hommes (contour bleu) et chez les femmes (contour rose) à chaque époque, avec le nombre de personnes qui les portaient, en comptant le prénom en entier (Jean Baptiste et Jean-Baptiste sont un seul prénom, tout comme Marie Josèphe et Marie-Josèphe). Les époques sont découpées pour que chacune contienne environ le cinquième de l’arbre.",
   "Longest recorded life": "Plus longue vie inscrite",
   "{n} years": "{n} ans",
   "Largest family": "Plus grande famille",
@@ -674,6 +674,7 @@ window.FO.DICT = {
   "Record holders": "Records",
   "As recorded in the file. Click a name for details.": "Selon le fichier. Cliquez sur un nom pour les détails.",
   "The 20 most common, counting the whole given name: Jean Baptiste and Jean-Baptiste are one name, and Jean on its own is another.": "Les 20 plus fréquents, en comptant le prénom en entier : Jean Baptiste et Jean-Baptiste sont un seul prénom, et Jean seul en est un autre.",
+  "The 20 most common, counting the whole given name: Marie Josèphe and Marie-Josèphe are one name, and Marie on its own is another.": "Les 20 plus fréquents, en comptant le prénom en entier : Marie Josèphe et Marie-Josèphe sont un seul prénom, et Marie seul en est un autre.",
   "Most common first names, women": "Prénoms les plus fréquents, femmes",
   "Most common first names, men": "Prénoms les plus fréquents, hommes",
 

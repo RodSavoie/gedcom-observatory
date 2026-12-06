@@ -188,7 +188,7 @@
           [['M', BLUE], ['F', PINK]].forEach(([sx, colr]) => top(inEra.filter(p => p.sex === sx), skip, 4).forEach(d => row.append(el('span', { class: 'namechip', style: { borderColor: colr }, title: T('{value} {x} born in these years', { value: d.value, x: sx === 'M' ? T('men') : T('women') }) }, d.label, el('small', { text: d.value })))));
           box.append(el('b', { text: lo + '-' + (i === 4 ? hi : hi - 1) }), row);
         }
-        grid.append(FO.figure(T('First names through the eras'), T('The four most common first names for men (blue outline) and women (pink outline) in each era, with how many carried each, counting the whole given name (Jean Baptiste and Jean-Baptiste are one name). Eras are fitted so each holds about a fifth of the tree.'), box));
+        grid.append(FO.figure(T('First names through the eras'), T('The four most common first names for men (blue outline) and women (pink outline) in each era, with how many carried each, counting the whole given name (Jean Baptiste and Jean-Baptiste are one name, and so are Marie Josèphe and Marie-Josèphe). Eras are fitted so each holds about a fifth of the tree.'), box));
       }
       // record holders
       {
@@ -215,7 +215,8 @@
         if (recs.length) { const ul = el('ul', { class: 'plist' }); recs.forEach(r => ul.append(r)); grid.append(FO.figure(T('Record holders'), T('As recorded in the file. Click a name for details.'), ul)); }
       }
       const NAMES_NOTE = T('The 20 most common, counting the whole given name: Jean Baptiste and Jean-Baptiste are one name, and Jean on its own is another.');
-      grid.append(FO.figure(T('Most common first names, women'), NAMES_NOTE, FO.bars(top(ppl.filter(p => p.sex === 'F'), skip, 20), { unit: T('women'), color: PINK, labelWidth: 130 })));
+      const NAMES_NOTE_F = T('The 20 most common, counting the whole given name: Marie Josèphe and Marie-Josèphe are one name, and Marie on its own is another.');
+      grid.append(FO.figure(T('Most common first names, women'), NAMES_NOTE_F, FO.bars(top(ppl.filter(p => p.sex === 'F'), skip, 20), { unit: T('women'), color: PINK, labelWidth: 130 })));
       grid.append(FO.figure(T('Most common first names, men'), NAMES_NOTE, FO.bars(top(ppl.filter(p => p.sex === 'M'), skip, 20), { unit: T('men'), color: BLUE, labelWidth: 130 })));
       return () => {};
     }
