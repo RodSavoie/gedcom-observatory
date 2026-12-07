@@ -13,13 +13,9 @@
   const RIVER = '#7F9CB4', RIVER_OPACITY = 0.5;   // rivers, in the blue of the sea's depths: the greatest always shown, smaller ones as you zoom in
   const WATER_FROM = 24;   // zoom from which wide rivers, reservoirs and ponds show as water (data/map/water-detail.json)
   const WATER_BIG_FROM = 6;   // zoom from which the great waters show as water: the St. Lawrence, the rivers around Montreal (data/map/water-big.json)
-  const RIVERS_SMALL_FROM = 4;   // zoom from which the world's smaller rivers (10 to 100 m3/s) are fetched and drawn (data/map/rivers-world-small.json)
   const DETAIL_FROM = 2;   // zoom from which the finer coastlines and borders are fetched and drawn (data/map/world-detail.json)
-  /* [largest rank in the tier (0 = greatest river), line width in pixels, zoom from which it shows, real width in km].
-     Zoomed out, a river is drawn at its line width; zoomed in, at its real width once that is wider, so the great rivers
-     grow like the land around them. Rank 13: the smaller detailed rivers (1 to 10 m3/s), only close up. */
-  const RIVER_TIERS = [
-    [0, 1.0, 0, 2], [1, 1.0, 0, 1.2], [3, 1.0, 0, 0.6], [6, 1.0, 0, 0.25], [9, 0.8, RIVERS_SMALL_FROM, 0.08], [12, 0.6, 5, 0], [13, 0.5, 24, 0]];
+  const RIVER_TIERS = [   // [largest rank in the tier (0 = greatest river), line width, zoom from which it shows]
+    [6, 1.0, 0], [9, 0.8, 2], [12, 0.6, 5], [13, 0.5, 24]];   // rank 13: the smaller detailed rivers (1 to 10 m3/s), only close up
   const BIRTH = C.teal, DEATH = C.red;
   const BUBBLE_OPACITY = 0.5;      // fill of a bubble (0 to 1)
   const MAX_R = 30;                // the biggest bubble's radius, in pixels, before zooming
@@ -197,7 +193,6 @@
       let current = null, oldLabels = [];
       let waterShape = null, waterAsked = false;   // the water areas close up, once fetched
       let waterBigShape = null, waterBigAsked = false;   // the great waters, once fetched
-      let smallRivers = null, smallRiversAsked = false;   // the world's smaller rivers, once fetched
       // the layers' shapes do not change with the coastline, so they are worked out once and kept for later drawings
       const shapes = new Map();
       const once = (key, make) => { if (!shapes.has(key)) shapes.set(key, make()); return shapes.get(key); };
@@ -206,6 +201,17 @@
          "from" for what shows only from a zoom. */
       let items = [], landShape = null, lakesShape = null, outsideLakes = null;
       const shape = d => new Path2D(d || '');
+      /* Rivers drawn as smooth curves through their points (a B-spline that keeps both ends), so the steps of rivers traced
+         on an elevation grid (HydroRIVERS) and the corners of coarse ones bend gently instead of turning at hard angles */
+      const riverShape = features => {
+        const p = new Path2D(), line = d3.line().curve(d3.curveBasis).context(p);
+        for (const f of features) {
+          const g = f.geometry;
+          const parts = !g ? [] : g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+          for (const c of parts) line(c.map(proj));
+        }
+        return p;
+      };
 
       // Smooth the projected ice once. Use a separate edge path so artificial
       // cuts at the world boundary do not produce a fade down the Date Line.
@@ -392,9 +398,7 @@
         }
         if (lakesShape) add(lakesShape, { stroke: COAST, width: 0.6, lakeOutline: true });
         if (w.objects.rivers) {
-          // the world's rivers from HydroRIVERS once fetched (the smaller ones too, close up), else Natural Earth's
-          let all = w.worldRivers ? w.worldRivers.features.concat(smallRivers ? smallRivers.features : []) : topojson.feature(w, w.objects.rivers).features;
-          if (w.worldRivers && !riverCredit) { riverCredit = true; updateCredit(); }
+          let all = topojson.feature(w, w.objects.rivers).features;
           const dr = w.detailRivers;
           if (dr) {
             // inside the detailed areas, HydroRIVERS replaces Natural Earth's rivers (a river that only partly enters one is kept)
@@ -404,10 +408,10 @@
             if (!riverCredit) { riverCredit = true; updateCredit(); }
           }
           let lo = -1;
-          for (const [hi, width, from, km] of RIVER_TIERS) {
+          for (const [hi, width, from] of RIVER_TIERS) {
             const fs = all.filter(f => f.properties.r > lo && f.properties.r <= hi); lo = hi;
             // drawn on land only, so no river line runs across a lake, the sea or a tidal river the coastline already shows as water
-            if (fs.length) add(path({ type: 'FeatureCollection', features: fs }), { stroke: RIVER, strokeAlpha: RIVER_OPACITY, width, km, round: true, from, clip: true });
+            if (fs.length) add(riverShape(fs), { stroke: RIVER, strokeAlpha: RIVER_OPACITY, width, round: true, from, clip: true });
           }
         }
         // after the rivers, so their lines vanish under it: the great waters from further out, then wide rivers, reservoirs
@@ -439,7 +443,7 @@
         if (it.stroke) {
           ctx.globalAlpha = it.strokeAlpha == null ? 1 : it.strokeAlpha;
           ctx.strokeStyle = it.stroke;
-          ctx.lineWidth = Math.max(it.width / scale, (it.km || 0) * unitsPerKm);   // a real width (rivers) once it is the wider
+          ctx.lineWidth = it.width / scale;
           ctx.setLineDash(it.dash ? it.dash.map(v => v / scale) : []);
           ctx.lineCap = it.round ? 'round' : 'butt';
           ctx.lineJoin = it.round ? 'round' : 'miter';
@@ -463,11 +467,8 @@
       }
 
       // the canvas, drawn for the transform "now": the sea, then each copy of the world in view
-      let unitsPerKm = 0;   // map units per km at the centre of the view (Mercator stretches it by 1 / cos(latitude))
       function paint() {
         const t = now;
-        const midLat = proj.invert([(W / 2 - t.x) / t.k, (H / 2 - t.y) / t.k])[1];
-        unitsPerKm = proj.scale() / 6371 / Math.cos(Math.max(-85, Math.min(85, midLat)) * Math.PI / 180);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, under.width, under.height);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -519,15 +520,6 @@
         FO.geoWater().then(fc => {
           if (!fc || (o.cancelled && o.cancelled(token)) || !under.isConnected) return;
           waterShape = shape(path(fc));
-          drawBase(current);
-        });
-      };
-      const wantSmallRivers = () => {
-        if (smallRiversAsked || !FO.geoRiversSmall) return;
-        smallRiversAsked = true;
-        FO.geoRiversSmall().then(r => {
-          if (!r || (o.cancelled && o.cancelled(token)) || !under.isConnected) return;
-          smallRivers = r;
           drawBase(current);
         });
       };
@@ -659,7 +651,6 @@
         if (t.k !== lastK) { lastK = t.k; dots.forEach(([c, s]) => c.setAttribute('r', Math.max(2.5, r0(s.n)) / Math.sqrt(t.k))); }
         paint();
         if (t.k >= DETAIL_FROM) wantDetail();
-        if (t.k >= RIVERS_SMALL_FROM * 0.6) wantSmallRivers();
         if (t.k >= WATER_BIG_FROM * 0.6) wantWaterBig();
         if (t.k >= WATER_FROM * 0.6) wantWater();
         labels(t); ui.untip();
