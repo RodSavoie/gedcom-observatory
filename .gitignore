@@ -36,5 +36,5 @@ tools/relief-*.f32
 __pycache__/
 
 # Large map source downloads, rebuilt into site/data/map by the tools (see tools/map-sources/README.md).
-tools/map-sources/HydroRIVERS_v10_na_shp.zip
+tools/map-sources/HydroRIVERS_v10_*_shp.zip
 tools/map-sources/*-free.shp.zip

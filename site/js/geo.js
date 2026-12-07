@@ -529,7 +529,8 @@
   /* The finer base map, fetched once, the first time someone zooms in; resolves to the map, or null if it is missing */
   let detail = null, detailMap = null;
   /* Detailed rivers where the families lived (HydroRIVERS, built by tools/build-map-rivers.py): the boxes they cover and
-     each river as [rank, x0, y0, dx1, dy1, ...] in 1/q degree. Inside the boxes they replace Natural Earth's rivers. */
+     each river as [rank, x0, y0, dx1, dy1, ...] in 1/q degree. Inside the boxes they replace Natural Earth's rivers.
+     The world's rivers (rivers-world.json) come in the same form, without boxes, and replace Natural Earth's everywhere. */
   const RIVERS_VERSION = 1;
   const decodeRivers = j => {
     const q = j.q || 10000;
@@ -543,8 +544,17 @@
   };
   FO.geoDetail = () => detail || (detail = Promise.all([
     getJSON(BASE + 'world-detail.json?v=' + MAP_VERSION),
-    getJSON(BASE + 'rivers-detail.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null)   // without it, Natural Earth's rivers stay
-  ]).then(([w, rivers]) => { if (rivers) w.detailRivers = rivers; return (detailMap = w); }).catch(() => null));   // if it fails, the light map stays
+    getJSON(BASE + 'rivers-detail.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null),   // without it, Natural Earth's rivers stay
+    getJSON(BASE + 'rivers-world.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null)
+  ]).then(([w, rivers, world]) => {
+    if (rivers) w.detailRivers = rivers;
+    if (world) w.worldRivers = world;
+    return (detailMap = w);
+  }).catch(() => null));   // if it fails, the light map stays
+  /* The world's smaller rivers (10 to 100 m3/s, rivers-world-small.json), fetched once, the first time someone zooms in
+     that far; resolves to { features } or null. Both world files are built by tools/build-map-rivers-world.py. */
+  let smallRivers = null;
+  FO.geoRiversSmall = () => smallRivers || (smallRivers = getJSON(BASE + 'rivers-world-small.json?v=' + RIVERS_VERSION).then(decodeRivers).catch(() => null));
   FO.geoDetailReady = () => detailMap;
 
   /* Water areas (OpenStreetMap, built by tools/build-map-water.py): wide rivers, reservoirs and lakes the coastline
