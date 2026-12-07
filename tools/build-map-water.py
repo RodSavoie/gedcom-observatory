@@ -17,7 +17,8 @@ simplified, its rings wound the way d3 wants them (outer ring clockwise), rounde
   {"q": q, "polys": [[[x0, y0, dx1, dy1, ...], hole, ...], ...]}
 A polygon goes to water-big.json if it is BIG_KM2 or more, or if its name matches BIG_NAMES (so that a great river cut into
 small pieces in OpenStreetMap is not left patchy from far out).
-Overlapping provinces repeat a few border lakes; drawn twice in the same colour, that does not show.
+Areas that touch or overlap are merged into one (the St. Lawrence river and estuary, the border lakes repeated in two
+provinces' files), so no inner edge is drawn across the water.
 """
 import json, math, re, sys, tempfile, zipfile
 from pathlib import Path
@@ -25,6 +26,8 @@ import shapefile
 from shapely.geometry import shape, Polygon, MultiPolygon
 from shapely.geometry.polygon import orient
 from shapely.validation import make_valid
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 OUT = Path(sys.argv[1])
 SRCS = [Path(p) for p in sys.argv[2:]]
@@ -94,14 +97,25 @@ for src in SRCS:
         parts = [g] if isinstance(g, Polygon) else [p for p in getattr(g, 'geoms', []) if isinstance(p, Polygon)]
         for p in parts:
             if p.is_empty or hectares(p) < MIN_HA / 2 or width(p) < MIN_WIDTH: continue
-            p = orient(p, sign=-1.0)   # outer ring clockwise, holes anticlockwise: what d3 expects
-            rings = [ring(p.exterior.coords)] + [ring(h.coords) for h in p.interiors if hectares(Polygon(h)) >= 1]
-            if rings[0] is None: continue
-            (big if great else polys).append([x for x in rings if x]); kept += 1
+            (big if great else polys).append(p); kept += 1
     r.close(); tmp.cleanup()
     print(src.name, kept, 'polygons', flush=True)
 
-for name, ps in (('water-big.json', big), ('water-detail.json', polys)):
+# Areas that touch or overlap are merged, so no inner edge is drawn across the water: OpenStreetMap maps the St. Lawrence
+# as a river and an estuary that overlap near Cap Tourmente. A merged area is great if any of its pieces was.
+u = unary_union(big + polys)
+merged = list(getattr(u, 'geoms', [u]))
+great_tree = STRtree(big)
+encoded = {True: [], False: []}
+for p in merged:
+    if not isinstance(p, Polygon) or p.is_empty: continue
+    great = any(p.intersects(big[i]) for i in great_tree.query(p))
+    p = orient(p, sign=-1.0)   # outer ring clockwise, holes anticlockwise: what d3 expects
+    rings = [ring(p.exterior.coords)] + [ring(h.coords) for h in p.interiors if hectares(Polygon(h)) >= 1]
+    if rings[0] is None: continue
+    encoded[great].append([x for x in rings if x])
+
+for name, ps in (('water-big.json', encoded[True]), ('water-detail.json', encoded[False])):
     out = OUT / name
     out.write_text(json.dumps({'q': Q, 'polys': ps}, separators=(',', ':')))
     print(out, len(ps), 'polygons', sum(len(x) for p in ps for x in p) // 2, 'points', round(out.stat().st_size / 1e6, 2), 'MB')

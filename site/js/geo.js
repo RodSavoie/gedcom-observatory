@@ -552,7 +552,7 @@
      rivers around Montreal), 'detail' for the rest, shown close up (water-detail.json). Each file is fetched once, the first
      time someone zooms in that far; resolves to a FeatureCollection, or null if the file is missing.
      Each polygon is a list of rings [x0, y0, dx1, dy1, ...] in 1/q degree, outer ring clockwise as d3 wants it. */
-  const WATER_VERSION = 3;
+  const WATER_VERSION = 4;
   const water = {};
   const ringOf = (r, q) => {
     const c = [];
