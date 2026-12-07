@@ -19,7 +19,7 @@ A polygon goes to water-big.json if it is BIG_KM2 or more, or if its name matche
 small pieces in OpenStreetMap is not left patchy from far out).
 Overlapping provinces repeat a few border lakes; drawn twice in the same colour, that does not show.
 """
-import io, json, math, re, sys, zipfile
+import json, math, re, sys, tempfile, zipfile
 from pathlib import Path
 import shapefile
 from shapely.geometry import shape, Polygon, MultiPolygon
@@ -69,22 +69,22 @@ def boxes_for(src):
         if src.name.lower().startswith(k): return v
     return None
 
-def touches(bbox, boxes):
-    x0, y0, x1, y1 = bbox
-    return any(x0 <= b[2] and x1 >= b[0] and y0 <= b[3] and y1 >= b[1] for b in boxes)
-
 def km2(g):
     return hectares(g) / 100
 
 polys, big, seen = [], [], set()
 for src in SRCS:
     boxes = boxes_for(src)
-    z = zipfile.ZipFile(src)
-    r = shapefile.Reader(shp=io.BytesIO(z.read(BASE + '.shp')), shx=io.BytesIO(z.read(BASE + '.shx')), dbf=io.BytesIO(z.read(BASE + '.dbf')))
+    # the water layer is unpacked to a temporary folder and read from there: Quebec's is over 2 GB, too much to hold in memory
+    tmp = tempfile.TemporaryDirectory()
+    with zipfile.ZipFile(src) as z:
+        for ext in ('.shp', '.shx', '.dbf'): z.extract(BASE + ext, tmp.name)
+    r = shapefile.Reader(str(Path(tmp.name) / BASE))
     kept = 0
-    for sr in r.iterShapeRecords():
+    # inside the boxes only (pyshp skips the other shapes without reading them), or the whole file
+    found = (sr for b in boxes for sr in r.iterShapeRecords(bbox=b)) if boxes else r.iterShapeRecords()
+    for sr in found:
         if sr.record['fclass'] not in KEEP or sr.record['osm_id'] in seen: continue
-        if boxes and not touches(sr.shape.bbox, boxes): continue
         g = shape(sr.shape.__geo_interface__)
         if not g.is_valid: g = make_valid(g)
         if hectares(g) < MIN_HA: continue
@@ -98,7 +98,8 @@ for src in SRCS:
             rings = [ring(p.exterior.coords)] + [ring(h.coords) for h in p.interiors if hectares(Polygon(h)) >= 1]
             if rings[0] is None: continue
             (big if great else polys).append([x for x in rings if x]); kept += 1
-    print(src.name, kept, 'polygons')
+    r.close(); tmp.cleanup()
+    print(src.name, kept, 'polygons', flush=True)
 
 for name, ps in (('water-big.json', big), ('water-detail.json', polys)):
     out = OUT / name
