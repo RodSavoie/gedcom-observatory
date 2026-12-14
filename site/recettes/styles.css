@@ -889,3 +889,15 @@ html,.menu-paper{background:radial-gradient(ellipse 45% 40% at 8% 0%,#a9c2ce47,t
  #modal:not(.letterview,.market) .dialogbar :is(#ret,#again,#actions button,.close):active{background:#30523823}
  #modal:not(.letterview,.market) #detail{padding-top:calc(var(--top-full) - var(--top-small) + 1rem)}
 }
+
+/* Keep Au hasard under the pointer even when a recipe fits without scrolling.
+   The tallest recipes use 93dvh, leaving 3.5dvh above and below. */
+@media screen{
+ #modal:not(.letterview,.market){margin:3.5dvh auto auto;scrollbar-gutter:stable}
+ #modal:not(.letterview,.market) #actions:not(:has([data-action="openMarket"]))::before{
+  content:"";flex:0 0 var(--tap,40px);pointer-events:none
+ }
+}
+@media screen and (max-width:680px),screen and (max-aspect-ratio:2/3),screen and (orientation:landscape) and (max-height:530px) and (pointer:coarse){
+ #modal:not(.letterview,.market){margin:0;scrollbar-gutter:auto}
+}
