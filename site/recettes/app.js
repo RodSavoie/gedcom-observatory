@@ -609,102 +609,523 @@ document.addEventListener('click',e=>{
 const marketRecipes=livre.recipes.filter(r=>r.ingredients.some(i=>typeof i==='string'));
 const selected=new Set(storage.get('courses',[]).filter(id=>marketRecipes.some(r=>r.id===id)));
 const bought=new Set(storage.get('panier',[]));
-const departments=['Fruits et légumes','Viandes et volailles','Poissons et fruits de mer','Produits laitiers et œufs','Boulangerie','Surgelés','Épicerie et conserves','Huiles, sauces et condiments','Épices et assaisonnements','Pâtisserie et collations','À vérifier à la maison'];
-function aisle(s){
- const t=plain(s).replace(/^un peu de /,'').replace(/^un peu d /,'');
- if(/^(eau\b(?!.* ou )|suc[s]? de cuisson|jus de cuisson|le reste|jus des ananas|du jus de mandarine|l os du|matiere grasse|legumes rotis|bouillon de cuisson)/.test(t))return 10;
- if(/surgel|congele|cool whip|edamame/.test(t))return 5;
- if(/^(?:produit )?(?:huile|vinaigr|sauce(?! tomate)|salsa|moutarde|mayonnaise|ketchup|sriracha|miracle whip|pesto|miel|sirop|goutte|cornichon|petits cornichon|olive|jus de petits)/.test(t))return 7;
- if(/^(sel|poivre|sarriette|paprika|assaisonnement|origan|epice|poudre (?!a pate)|flocon.*piment|piment rouge broye|muscade|graines? de coriandre|cumin|cannelle|une pincee|pincee|feuilles? de laurier|clou|ail en poudre)|seche\b|sechees?\b/.test(t)&&!/tomates|levure|pates|linguines|canneberges/.test(t))return 8;
- if(/bouillon|soupe a l oignon|creme de (champignon|celeri|poulet)|en conserve|pate de tomate|puree de tomate|passata|sauce tomate|^boite.*(?:tomate|mais|haricot|champignon|pois|ananas|mandarine)|^(riz|macaroni|tagliatelle|linguine|fettuccine|nouille|pates|fusilli|cheveux d ange|orzo|quinoa|pois jaune|pois chiche|petits haricot|mais en creme|chapelure panko|panko|biere|vin |canette|farce)/.test(t))return 6;
- if(/^(crevet|petite.*crevet|grosse.*crevet|petoncle|chair de homard|homard|poisson|saumon|thon|oeufs de poisson)|palourde|filet.*(saumon|tilapia|aiglefin)|boite.*thon|jus de coque/.test(t))return 2;
- if(/^(oeuf|gros oeuf|fromage|creme|beurre|lait|cheddar|ricotta|feta|parmesan|yogourt)|fromage (a la creme|rape)/.test(t))return 3;
- if(/poulet|boeuf|porc|bacon|saucisse|bifteck|surlonge|dinde|jambon/.test(t))return 1;
- if(/pain|baguette|croissant|abaisse|tortilla/.test(t))return 4;
- if(/farine|sucre|avoine|cassonade|chocolat|cacao|noix|pacane|amande|levure|fecule|bicarbonate|poudre a pate|vanille|extrait|melasse|biscuit|caramel|pouding|gateau|guimauve|pepite|granola|garniture pour tarte|canneberge|compote/.test(t))return 9;
- if(/patate|pomme|oignon|^ail\b|gousse|bulbe|chou|laitue|feve|epinard|tomate|lime|citron|piment|brocoli|echalote|gingembre|avocat|carotte|navet|courgette|concombre|poivron|fruit|champignon|asperge|celeri|haricot vert|germe|legume|verdure|pois mange|ciboulette|persil|thym|basilic|romarin|aneth|coriandre|fraise|banane|mangue|kiwi/.test(t))return 0;
- return 6;
+
+const departments=["Fruits et légumes", "Viandes et volailles", "Poissons et fruits de mer", "Produits laitiers et œufs", "Boulangerie", "Surgelés", "Pâtes, riz et céréales", "Épicerie et conserves", "Huiles, sauces et condiments", "Épices et assaisonnements", "Pâtisserie, noix et graines"];
+const products={"ail": ["Ail", 0],
+"asperge": ["Asperges", 0],
+"avocat": ["Avocats", 0],
+"banane": ["Bananes", 0],
+"basilic": ["Basilic frais", 0],
+"bok": ["Bok choy", 0],
+"brocoli": ["Brocoli", 0],
+"carotte": ["Carottes", 0],
+"celeri": ["Céleri", 0],
+"cerise": ["Tomates cerises", 0],
+"champ": ["Champignons", 0],
+"chou": ["Chou", 0],
+"chouf": ["Chou-fleur", 0],
+"chour": ["Chou rouge", 0],
+"ciboulette": ["Ciboulette", 0],
+"citron": ["Citrons", 0],
+"concombre": ["Concombres", 0],
+"coriandre": ["Coriandre fraîche", 0],
+"courgette": ["Courgettes", 0],
+"echalote": ["Échalotes", 0],
+"epinard": ["Épinards", 0],
+"fevejaune": ["Fèves jaunes", 0],
+"fraise": ["Fraises", 0],
+"fruit": ["Petits fruits", 0],
+"germe": ["Germes de haricots", 0],
+"gingembre": ["Gingembre frais", 0],
+"harvert": ["Haricots verts", 0],
+"herbes": ["Fines herbes", 0],
+"jalapeno": ["Piments jalapeños", 0],
+"jaune": ["Poivrons jaunes", 0],
+"kiwi": ["Kiwis", 0],
+"laitue": ["Laitue", 0],
+"legumes": ["Légumes au choix", 0],
+"lime": ["Limes", 0],
+"mange": ["Pois mange-tout", 0],
+"mangue": ["Mangues", 0],
+"marjolaine": ["Marjolaine", 0],
+"navet": ["Navets", 0],
+"oignon": ["Oignons", 0],
+"oignonr": ["Oignons rouges", 0],
+"orange": ["Poivrons orange", 0],
+"patate": ["Pommes de terre", 0],
+"patated": ["Patates douces", 0],
+"persil": ["Persil frais", 0],
+"poivron": ["Poivrons au choix", 0],
+"pomme": ["Pommes", 0],
+"roma": ["Tomates Roma", 0],
+"romaine": ["Laitue romaine", 0],
+"romarin": ["Romarin frais", 0],
+"rouge": ["Poivrons rouges", 0],
+"thymf": ["Thym frais", 0],
+"tomate": ["Tomates", 0],
+"verdure": ["Verdure", 0],
+"vert": ["Poivrons verts", 0],
+"vertoignon": ["Oignons verts", 0],
+"aile": ["Ailes de poulet", 1],
+"bacon": ["Bacon", 1],
+"bifteck": ["Faux-filet", 1],
+"boeuf": ["Bœuf en lanières", 1],
+"boeufcube": ["Bœuf en cubes", 1],
+"boeufh": ["Bœuf haché", 1],
+"cote": ["Côtes levées de porc", 1],
+"cotelette": ["Côtelettes de porc", 1],
+"cuisse": ["Cuisses de poulet désossées", 1],
+"dinde": ["Dinde entière", 1],
+"filetporc": ["Filet de porc", 1],
+"haut": ["Hauts de cuisse désossés", 1],
+"jambon": ["Jambon cuit", 1],
+"jambonos": ["Jambon fumé avec os", 1],
+"pilon": ["Pilons de poulet", 1],
+"poitrine": ["Poitrines de poulet", 1],
+"porccube": ["Porc en cubes", 1],
+"porcsale": ["Porc salé", 1],
+"poulet": ["Poulet en lanières", 1],
+"pouletc": ["Poulet cuit", 1],
+"pouletentier": ["Poulet entier", 1],
+"pouleth": ["Poulet haché", 1],
+"saucisse": ["Saucisses italiennes", 1],
+"surlonge": ["Surlonge de bœuf", 1],
+"aiglefin": ["Aiglefin", 2],
+"crevette": ["Crevettes crues", 2],
+"crevettecuite": ["Crevettes cuites", 2],
+"homard": ["Homard cuit", 2],
+"oeufpoisson": ["Œufs de poisson", 2],
+"palourde": ["Palourdes", 2],
+"petoncle": ["Pétoncles", 2],
+"petonclec": ["Pétoncles cuits", 2],
+"poisson": ["Poisson blanc", 2],
+"saumon": ["Saumon", 2],
+"saumonfume": ["Saumon fumé", 2],
+"sushiPoisson": ["Saumon ou thon pour poké", 2],
+"tilapia": ["Tilapia", 2],
+"beurre": ["Beurre", 3],
+"beurre0": ["Beurre non salé", 3],
+"bocconcini": ["Bocconcini", 3],
+"cheddar": ["Cheddar", 3],
+"chevre": ["Fromage de chèvre", 3],
+"colby": ["Colby-Monterey Jack", 3],
+"cottage": ["Fromage cottage", 3],
+"creamcheese": ["Fromage à la crème", 3],
+"creme": ["Crème", 3],
+"creme10": ["Crème 10 %", 3],
+"creme15": ["Crème 15 %", 3],
+"creme18": ["Crème 18 %", 3],
+"creme35": ["Crème 35 %", 3],
+"feta": ["Feta", 3],
+"fromage": ["Fromage râpé", 3],
+"fromageR": ["Fromages à raclette", 3],
+"gruyere": ["Gruyère", 3],
+"italiano": ["Fromage râpé Italiano", 3],
+"lait": ["Lait", 3],
+"oeuf": ["Œufs", 3],
+"parmesan": ["Parmesan", 3],
+"ricotta": ["Ricotta", 3],
+"sure": ["Crème sûre", 3],
+"yogourt": ["Yogourt grec", 3],
+"abaisse": ["Abaisses de 9 po", 4],
+"baguette": ["Baguette", 4],
+"croissant": ["Croissants", 4],
+"hotdog": ["Pains à hot-dog", 4],
+"pain": ["Pain", 4],
+"painble": ["Pain de blé entier", 4],
+"paincroute": ["Pain croûté", 4],
+"painmulti": ["Pain multigrains", 4],
+"bleuet": ["Bleuets surgelés", 5],
+"cool": ["Cool Whip", 5],
+"edamame": ["Edamames", 5],
+"fruitgel": ["Petits fruits surgelés", 5],
+"maisg": ["Maïs surgelé", 5],
+"mixleg": ["Macédoine de légumes", 5],
+"patateg": ["Pommes de terre rissolées", 5],
+"pois": ["Petits pois", 5],
+"wonton": ["Mini-wontons", 5],
+"avoine": ["Flocons d’avoine", 6],
+"basmati": ["Riz basmati", 6],
+"chapelure": ["Chapelure", 6],
+"fettuccine": ["Fettuccines", 6],
+"fusilli": ["Fusillis", 6],
+"granola": ["Granola", 6],
+"jasmin": ["Riz au jasmin", 6],
+"lasagne": ["Pâtes à lasagne", 6],
+"linguine": ["Linguines", 6],
+"mac": ["Macaroni", 6],
+"nouille": ["Nouilles aux œufs", 6],
+"orzo": ["Orzo", 6],
+"panko": ["Chapelure panko", 6],
+"pate": ["Pâtes sèches", 6],
+"patefraiche": ["Pâtes fraîches", 6],
+"quinoa": ["Quinoa", 6],
+"riz": ["Riz blanc", 6],
+"rizlong": ["Riz à grains longs", 6],
+"sushi": ["Riz à sushi", 6],
+"taglia": ["Tagliatelles fraîches", 6],
+"vermi": ["Vermicelles", 6],
+"ananas": ["Ananas en morceaux", 7],
+"ananasb": ["Ananas broyés", 7],
+"biere": ["Bière", 7],
+"bouillonb": ["Bouillon de bœuf", 7],
+"bouillonc": ["Bouillon de coques", 7],
+"bouillonp": ["Bouillon de poulet", 7],
+"broye": ["Tomates broyées", 7],
+"champboite": ["Champignons en conserve", 7],
+"chips": ["Croustilles de tortilla", 7],
+"collagene": ["Collagène", 7],
+"compote": ["Compote de pommes", 7],
+"concentre": ["Concentré de bouillon de poulet", 7],
+"des": ["Tomates en dés en conserve", 7],
+"farce": ["Farce", 7],
+"harblanc": ["Haricots blancs secs", 7],
+"harnoir": ["Haricots noirs", 7],
+"harrouge": ["Haricots rouges", 7],
+"juspal": ["Jus de palourdes", 7],
+"levuren": ["Levure nutritionnelle", 7],
+"mais": ["Maïs en conserve", 7],
+"maiscreme": ["Maïs en crème", 7],
+"mandarine": ["Mandarines", 7],
+"olives": ["Olives", 7],
+"passata": ["Passata", 7],
+"patetom": ["Pâte de tomates", 7],
+"poisChiche": ["Pois chiches", 7],
+"poisjaune": ["Pois jaunes cassés", 7],
+"proteine": ["Protéines à la vanille", 7],
+"saucetom": ["Sauce tomate", 7],
+"soupecel": ["Crème de céleri condensée", 7],
+"soupechamp": ["Crème de champignons condensée", 7],
+"soupeoignon": ["Mélange pour soupe à l’oignon", 7],
+"soupep": ["Crème de poulet condensée", 7],
+"spaghetti": ["Sauce spaghetti", 7],
+"thon": ["Thon en conserve", 7],
+"tomatesec": ["Tomates séchées", 7],
+"vinblanc": ["Vin blanc", 7],
+"vinrouge": ["Vin rouge", 7],
+"avocathuile": ["Huile d’avocat", 8],
+"balsamique": ["Vinaigre balsamique", 8],
+"bbq": ["Sauce barbecue", 8],
+"chilidoux": ["Sauce chili douce", 8],
+"chiliheinz": ["Sauce chili Heinz", 8],
+"cidre": ["Vinaigre de cidre", 8],
+"classico": ["Sauce Classico", 8],
+"cornichon": ["Cornichons sucrés", 8],
+"dijon": ["Moutarde de Dijon", 8],
+"graisse": ["Matière grasse", 8],
+"huile": ["Huile végétale", 8],
+"italienne": ["Vinaigrette italienne", 8],
+"ketchup": ["Ketchup", 8],
+"mayo": ["Mayonnaise", 8],
+"mayoepice": ["Mayonnaise épicée", 8],
+"melasse": ["Mélasse", 8],
+"miel": ["Miel", 8],
+"miracle": ["Miracle Whip", 8],
+"moutarde": ["Moutarde jaune", 8],
+"olive": ["Huile d’olive", 8],
+"pavot": ["Vinaigrette aux graines de pavot", 8],
+"pesto": ["Pesto", 8],
+"piquante": ["Sauce piquante", 8],
+"rizvin": ["Vinaigre de riz", 8],
+"rizvina": ["Vinaigre de riz assaisonné", 8],
+"salsa": ["Salsa", 8],
+"sesame": ["Huile de sésame", 8],
+"sirop": ["Sirop d’érable", 8],
+"soya": ["Sauce soya", 8],
+"sriracha": ["Sriracha", 8],
+"tabasco": ["Tabasco", 8],
+"vh": ["Sauce VH à l’ail", 8],
+"vinaigre": ["Vinaigre blanc", 8],
+"vinrougevin": ["Vinaigre de vin rouge", 8],
+"worc": ["Sauce Worcestershire", 8],
+"ailsec": ["Poudre d’ail", 9],
+"aneth": ["Aneth séché", 9],
+"basilicsec": ["Basilic séché", 9],
+"bbqepice": ["Épices pour poulet BBQ", 9],
+"cannelle": ["Cannelle", 9],
+"cayenne": ["Poivre de Cayenne", 9],
+"cumin": ["Cumin", 9],
+"estragon": ["Estragon", 9],
+"girofle": ["Clous de girofle", 9],
+"grainec": ["Graines de coriandre", 9],
+"graines": ["Graines de sésame", 9],
+"italien": ["Épices italiennes", 9],
+"laurier": ["Feuilles de laurier", 9],
+"moutardes": ["Moutarde sèche", 9],
+"muscade": ["Muscade", 9],
+"oignonsec": ["Poudre d’oignon", 9],
+"origan": ["Origan", 9],
+"paprika": ["Paprika", 9],
+"paprikaf": ["Paprika fumé", 9],
+"persilsec": ["Persil séché", 9],
+"piment": ["Flocons de piment", 9],
+"poivre": ["Poivre", 9],
+"poivreblanc": ["Poivre blanc", 9],
+"poudrechili": ["Poudre de chili", 9],
+"ranch": ["Assaisonnement ranch", 9],
+"romarinsec": ["Romarin séché", 9],
+"sarriette": ["Sarriette", 9],
+"sauge": ["Sauge", 9],
+"sel": ["Sel", 9],
+"selail": ["Sel d’ail", 9],
+"selceleri": ["Sel de céleri", 9],
+"seloignon": ["Sel d’oignon", 9],
+"tacos": ["Épices à tacos", 9],
+"thym": ["Thym séché", 9],
+"amande": ["Amandes effilées", 10],
+"amandef": ["Farine d’amande", 10],
+"cacao": ["Cacao", 10],
+"canneberge": ["Canneberges séchées", 10],
+"caramel": ["Sauce caramel", 10],
+"cassonade": ["Cassonade", 10],
+"ceriseboite": ["Garniture aux cerises", 10],
+"chia": ["Graines de chia", 10],
+"chocolat": ["Chocolat", 10],
+"epeautre": ["Farine d’épeautre", 10],
+"farine": ["Farine tout usage", 10],
+"fecule": ["Fécule de maïs", 10],
+"gateau": ["Mélange à gâteau jaune", 10],
+"graham": ["Chapelure Graham", 10],
+"grenoble": ["Noix de Grenoble", 10],
+"guimauve": ["Grosses guimauves", 10],
+"levure": ["Levure sèche active", 10],
+"noix": ["Noix", 10],
+"pacane": ["Pacanes", 10],
+"pepite": ["Pépites de chocolat", 10],
+"poudingc": ["Pouding au chocolat", 10],
+"poudingv": ["Pouding à la vanille", 10],
+"poudre": ["Poudre à pâte", 10],
+"skor": ["Pépites Skor", 10],
+"soda": ["Bicarbonate de soude", 10],
+"sucre": ["Sucre", 10],
+"sucreGlace": ["Sucre à glacer", 10],
+"tournesol": ["Graines de tournesol", 10],
+"vanille": ["Vanille", 10]};
+const recipesToProducts={"1":[[["porcsale",2.5,"lb",0]],[],[["oignon",1.0,"",0]],[["laurier",3.0,"",0]],[["poivre",0.5,"t",0]],[["navet",1.0,"",0]],[["carotte",4.0,"",0]],[["patate",6.0,"",0]],[["chou",1.0,"",0]],[["fevejaune",1.0,"botte",0]],[["sel",0,"",0]]],
+"2":[[["pouletentier",2,"lb",0]],[],[["beurre",2.0,"s",0]],[["oignon",1.0,"",0]],[["patate",5.0,"c",0]],[["carotte",3.0,"c",0]],[["navet",2.0,"c",0]],[["bouillonp",3.0,"boîte × 284 mL",0]],[["sarriette",1.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]],[["farine",1.0,"c",0]],[["sel",1.0,"t",0]],[["poudre",3.0,"t",0]],[["sarriette",0,"",0]],[]],
+"3":[[["huile",2.0,"s",0]],[["oignon",1.0,"",0]],[["haut",8.0,"",0]],[["pilon",8.0,"",0]],[["paprika",0.5,"t",0]],[["cayenne",0.25,"t",0]],[["sel",0.5,"t",0]],[["ketchup",1.0,"s",0]],[["bouillonp",0,"",0]],[["nouille",1.0,"lb",0]]],
+"4":[[["pouletentier",5,"lb",0]],[],[["oignon",1.0,"",0]],[["carotte",2.0,"",0]],[["sarriette",0,"",0],["sel",0,"",0],["poivre",0,"",0]],[["porccube",2.0,"lb",0]],[["boeufcube",2.0,"lb",0]],[["patate",5.0,"",0]],[["abaisse",20.0,"",0]]],
+"5":[[["porcsale",1.0,"lb",0]],[["patate",20.0,"",0]],[["patate",10.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"6":[[["croissant",6.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]],[["oeuf",12.0,"",0]],[["beurre0",1.75,"oz",0]],[["creme",4.0,"s",0]],[["ciboulette",2.0,"s",0]],[["saumonfume",10.5,"oz",0]]],
+"7":[[["farine",1.25,"c",0]],[["poudre",2.5,"t",0]],[["sucre",1.0,"s",0]],[["sel",0.5,"t",0]],[["oeuf",1.0,"",0]],[["lait",1.0,"c",0]],[["huile",2.0,"s",0]]],
+"8":[[["yogourt",1.0,"c",0]],[["proteine",2.0,"s",0]],[["collagene",0,"",1]],[["chia",1.0,"s",0]],[["lait",3.0,"s",1]],[["fruit",0.75,"c",0]],[["granola",2.0,"s",0]]],
+"9":[[["lait",1.0,"c",0]],[["proteine",1.0,"mesure",0]],[["fruitgel",1.0,"c",0]],[["banane",0.5,"",1]],[["chia",1.0,"s",0]],[["collagene",0,"",1]]],
+"10":[[["oeuf",2.0,"",0]],[["painmulti",1.0,"tranche",0]],[["avocat",0.25,"",0]],[["salsa",0,"",0]],[["fruit",0,"",1]]],
+"11":[[["oeuf",4.0,"",0]],[["lait",0.25,"c",0]],[["jambon",0.5,"c",0]],[["cheddar",0.333333,"c",0]],[["rouge",0.25,"c",0]],[["vertoignon",2.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0],["graisse",0,"",0]]],
+"12":[[["beurre",3.0,"s",0]],[["oignon",1.0,"",0]],[["ail",2.0,"gousse",0]],[["farine",2.0,"s",0]],[["patetom",1.0,"s",0]],[["bouillonc",2.0,"c",0]],[["bouillonp",1.0,"c",0]],[["creme35",1.0,"c",0]],[["creme10",0.5,"c",0]],[["paprika",0.5,"t",0]],[["selceleri",0.25,"t",0]],[["ailsec",0.25,"t",0]],[["poivre",0.25,"t",0]],[["cayenne",0,"",0]],[["citron",0.5,"z",0]],[["crevette",0.5,"lb",0]],[["petoncle",0.5,"lb",0]],[["poisson",0.5,"lb",0]],[["homard",0.5,"lb",0]],[["persil",0,"",0],["paincroute",0,"",0]]],
+"13":[[["bacon",4.0,"tranche",0]],[["oignon",1.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]],[["farine",3.0,"s",0]],[["palourde",2.0,"boîte × 142 g",0]],[["juspal",2.0,"bouteille × 240 mL",0]],[["patate",2.0,"",0]],[["laurier",2.0,"",0]],[["thym",1.0,"t",0]],[["creme18",1.0,"c",0]],[["worc",0,"",0]],[["sriracha",0,"",0]]],
+"14":[[["olive",2.0,"s",0]],[["oignon",1.25,"",0]],[["carotte",3.0,"",0]],[["ail",2.0,"gousse",0]],[["boeufh",1.0,"lb",0]],[["sel",0,"",0],["poivre",0,"",0]],[["bouillonb",3.0,"c",0]],[["saucetom",473.0,"ml",0]],[["des",796.0,"ml",0]],[["worc",1.0,"s",0]],[["marjolaine",1.0,"s",0]],[["thymf",2.0,"t",0]],[["laurier",2.0,"",0]],[["mac",1.25,"c",0]],[["maisg",1.5,"c",1]],[["persil",0,"",0],["parmesan",0,"",0]]],
+"15":[[["bouillonp",2.0,"contenant × 900 mL",0]],[["crevette",3.0,"c",0]],[["ailsec",1.0,"t",0]],[["soya",2.0,"s",0]],[["bok",5.0,"c",0]],[["champ",2.0,"c",0]],[["wonton",60.0,"",0]]],
+"16":[[["huile",1.0,"s",0]],[["boeufh",1.0,"lb",0]],[["ail",4.0,"gousse",0]],[["harrouge",1.0,"boîte × 540 mL",0]],[["harnoir",1.0,"boîte × 540 mL",0]],[["maisg",1.0,"c",0]],[["vert",1.0,"",0]],[["oignon",1.0,"",0]],[["broye",796.0,"ml",0]],[["des",796.0,"ml",0]],[["chiliheinz",1.0,"bouteille × 455 mL",0]],[["bouillonb",1.0,"boîte × 284 mL",0]],[["patetom",0.5,"c",0]],[["poudrechili",4.0,"t",0]],[["cumin",2.0,"t",0]],[["grainec",2.0,"t",0]],[["cassonade",1.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]],[["cheddar",0,"",0]]],
+"17":[[["boeufcube",1.0,"lb",0]],[["porccube",1.0,"lb",0]],[["oignon",1.0,"",0]],[["italienne",0.25,"c",0]],[["vert",1.0,"",0]],[["rouge",1.0,"",0]],[["bouillonb",1.0,"boîte × 284 mL",0]],[["salsa",2.0,"c",0]],[["poudrechili",1.0,"s",0]],[["harnoir",1.0,"boîte × 540 mL",0]],[["rizlong",5.333,"cuit",0]]],
+"18":[[["poisjaune",2.0,"c",0]],[],[["carotte",2.0,"",0]],[["oignon",1.0,"",0]],[["sarriette",1.0,"t",0]],[],[["jambon",2.0,"c",0]],[["sel",0,"",0]]],
+"19":[[["taglia",500.0,"g",0]],[["sel",0,"",0],["poivre",0,"",0]],[["crevette",1.0,"lb",0]],[["olive",2.0,"s",0]],[["beurre",3.0,"s",0]],[["ail",5.0,"gousse",0]],[["piment",0.5,"t",1]],[["vinblanc",0.5,"c",0]],[["citron",1.0,"z",0]],[["creme35",0.75,"c",1]],[["parmesan",0.5,"c",0]],[["citron",0.5,"",0]],[["persil",2.0,"s",0]]],
+"20":[[["cuisse",8.0,"",0]],[["ananas",2.0,"c",0]],[],[["ketchup",1.0,"s",0]],[["soya",0.5,"c",0]],[["sriracha",2.0,"t",0]],[["ailsec",1.0,"t",0]]],
+"21":[[["poitrine",6.0,"",0]],[["beurre",6.0,"s",0]],[["ail",4.0,"gousse",0]],[["italien",1.0,"s",0]],[["oignon",1.0,"",0]],[["champ",8.0,"oz",0]],[["farine",0.333333,"c",0]],[["sel",1.0,"s",0]],[["poivreblanc",0.75,"t",0]],[["lait",3.0,"c",0]],[["creme10",1.0,"c",0]],[["parmesan",0.75,"c",0]],[["colby",8.0,"oz",0]],[["roma",3.0,"",0]],[["sure",0.5,"c",0]],[["bacon",0.5,"lb",0]],[["fettuccine",8.0,"pers",0]]],
+"22":[[["concentre",2.0,"t",0]],[],[["beurre",4.0,"s",0]],[["champ",2.0,"c",0]],[["farine",4.0,"s",0]],[["lait",1.5,"c",0]],[["creme35",0.5,"c",0]],[["sel",0.5,"t",0]],[["poivre",0.25,"t",0]],[["muscade",0.25,"t",0]],[["cayenne",0,"",0]],[["gruyere",0.5,"c",0]],[["citron",0.5,"t",0]],[["homard",1.0,"c",0]],[["crevettecuite",1.0,"c",0]],[["petonclec",1.0,"c",0]],[["lasagne",12.0,"",0]],[["italiano",320.0,"g",0]]],
+"23":[[["lasagne",12.0,"",0]],[["spaghetti",2.5,"c",0]],[["italiano",320.0,"g",0]],[["cottage",0.5,"c",0]]],
+"24":[[["mac",2.5,"c",0]],[["brocoli",4.0,"c",0]],[["beurre",0.25,"c",0]],[["farine",0.25,"c",0]],[["palourde",2.0,"bouteille × 250 mL",0]],[["lait",2.0,"c",0]],[["cheddar",2.0,"c",0]],[["sel",0,"",0],["poivre",0,"",0]],[["seloignon",0,"",0]]],
+"25":[[["mac",2.0,"c",0]],[["bouillonb",1.0,"boîte × 284 mL",0]],[],[["porccube",1.0,"lb",0]],[["oignon",1.0,"",0]],[["celeri",3.0,"branche",0]],[["champ",8.0,"oz",0]],[["soya",0.25,"c",0]],[["vh",0.25,"c",0]],[["worc",1.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"26":[[["beurre0",2.0,"s",0]],[["oignon",1.0,"c",0]],[["celeri",1.0,"branche",0]],[["carotte",1.0,"",0]],[["vertoignon",0.5,"c",0]],[["ail",3.0,"gousse",0]],[["sel",1.5,"t",0]],[["poivre",0.5,"t",0]],[["worc",2.0,"t",0]],[["ketchup",0.666667,"c",0]],[["boeufh",1.5,"lb",0]],[["saucisse",0.75,"lb",0]],[["chapelure",1.0,"c",0]],[["oeuf",2.0,"",0]],[["persil",0.333333,"c",0]]],
+"27":[[["pouletentier",4,"lb",0]],[["bbqepice",0,"",0]],[["biere",1.0,"canette",0]]],
+"28":[[["dijon",0.5,"c",0]],[["sirop",0.25,"c",0]],[["rizvin",1.0,"s",0]],[["cuisse",8.0,"",0]],[["sel",0,"",0]],[["poivre",0,"",0]],[["romarin",0,"",0]]],
+"29":[[["vermi",12.0,"oz",0]],[["beurre",2.0,"s",0]],[["ail",2.0,"t",0]],[["brocoli",1.0,"c",0]],[["carotte",1.0,"c",0]],[["champ",1.0,"c",0]],[["oignon",0.5,"c",0]],[["petoncle",0.5,"lb",0]],[["crevette",0.5,"lb",0]],[["homard",0.5,"lb",0]],[["pesto",0,"",0]]],
+"30":[[["beurre",1.0,"s",0]],[["olive",1.0,"s",0]],[["oignon",1.0,"",0]],[["ail",3.0,"gousse",0]],[["classico",1.0,"bouteille × 600 mL",0]],[["bouillonp",3.25,"c",0]],[["piment",1.0,"t",0]],[["linguine",480.0,"g",0]],[["crevette",2.0,"lb",0]],[["persil",0,"",0]]],
+"31":[[["patate",5.0,"",0]],[["lait",0.25,"c",0]],[["beurre",2.0,"s",0]],[["huile",1.0,"t",0]],[["oignon",0.5,"",0]],[["boeufh",0.5,"lb",0]],[["mixleg",3.0,"c",0]],[["sel",0,"",0]],[["poivre",0,"",0]],[["maiscreme",1.0,"boîte × 227 g",0]],[["paprika",0,"",0]]],
+"32":[[["huile",1.0,"s",0]],[["carotte",4.0,"",0]],[["navet",1.0,"",0]],[["celeri",2.0,"branche",0]],[["oignon",1.0,"",0]],[["ail",6.0,"gousse",0]],[["boeufcube",1.0,"lb",0]],[["porccube",1.0,"lb",0]],[["bouillonb",3.5,"c",0]],[["patetom",2.0,"s",0]],[["worc",1.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]],[["patate",4.0,"",0]],[],[["fecule",1.0,"s",0]]],
+"33":[[["haut",1.5,"lb",0]],[["sel",0.75,"t",0],["poivre",0.5,"t",0]],[["beurre0",2.0,"s",0]],[["champ",8.0,"oz",0]],[["echalote",2.0,"",0]],[["ail",3.0,"gousse",0]],[["thymf",4.0,"t",0]],[["farine",2.0,"s",0]],[["bouillonp",3.0,"c",0]],[["dijon",1.5,"t",0]],[["orzo",1.0,"c",0]],[["epinard",4.0,"c",0]],[["parmesan",0.333333,"c",0]],[["creme35",0.25,"c",0]],[["persil",2.0,"s",0]]],
+"34":[[],[["harblanc",1.0,"lb",0]],[["olive",1.0,"s",0]],[["porcsale",6.0,"oz",0]],[["bacon",6.0,"oz",0]],[["oignon",1.0,"",0]],[],[],[["ketchup",0.25,"c",0]],[["melasse",0.333333,"c",0]],[["cassonade",0.25,"c",0]],[["moutarde",1.0,"s",0]]],
+"35":[[["bifteck",2.0,"lb",0]],[["cassonade",2.0,"s",0]],[["piment",0,"",0]],[["ail",1.0,"gousse",0]],[["gingembre",0.5,"t",0]],[["oignon",0.25,"c",0]],[["compote",0.25,"c",0]],[["huile",6.0,"s",0]],[["soya",0.333333,"c",0]],[["poivre",0,"",0]],[["carotte",4.0,"c",0]],[["sel",0,"",0]],[["champ",1.0,"lb",0]],[["epinard",1.0,"botte",0]],[["cidre",1.0,"t",0]],[["germe",4.0,"c",0]],[["oeuf",4.0,"",0]],[["chilidoux",6.0,"s",0]],[["riz",6.0,"cuit",0]],[["chour",2.0,"c",0]],[["vertoignon",2.0,"",0]]],
+"36":[[["boeufh",1.0,"lb",0]],[["oignon",0.25,"",0]],[["rouge",0.5,"",0]],[["tacos",3.0,"s",0]],[["tomate",1.0,"c",0]],[["chouf",1.0,"tête",0]],[["bouillonp",0.5,"c",0]],[["fromage",1.5,"c",0]],[["avocat",0.5,"",0]]],
+"37":[[["cotelette",4.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]],[["ail",1.0,"gousse",0]],[["olive",2.0,"s",0]],[["soupechamp",1.0,"boîte × 284 mL",0]],[["lait",0.5,"c",0]],[["patate",4.0,"",0]],[["estragon",2.0,"t",0]]],
+"38":[[["sel",0,"",0],["poivre",0,"",0]],[["cotelette",4.0,"",0]],[["huile",2.0,"s",0]],[["bouillonp",1.0,"boîte × 284 mL",0]],[["lime",3.0,"s",0]],[["dijon",1.0,"t",0]],[],[["fecule",2.0,"s",0]]],
+"39":[[["farine",0.5,"c",0]],[["cuisse",8.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]],[["olive",2.0,"s",0]],[["champ",8.0,"oz",0]],[["vinblanc",0.5,"c",0]],[["bouillonp",0.5,"c",0]],[["harvert",1.0,"botte",0]],[["ciboulette",0,"",0]]],
+"40":[[["beurre",1.75,"s",0]],[["echalote",1.75,"s",0]],[["homard",15.0,"oz",0]],[["ricotta",0.75,"c",0]],[["parmesan",3.5,"s",0]],[["citron",1.0,"z",0]],[["citron",1.75,"t",0]],[["ciboulette",1.75,"s",0]],[["sel",0,"",0]],[["poivre",0,"",0]],[["patefraiche",0,"",0]]],
+"41":[[["olive",1.0,"s",0]],[["oignon",1.0,"",0]],[["ail",2.0,"gousse",0]],[["boeufh",1.0,"lb",0]],[["thym",1.0,"t",0]],[["origan",1.0,"t",0]],[["poivre",0.5,"t",0]],[["muscade",0.25,"t",1]],[["ricotta",1.0,"c",0]],[["parmesan",0.5,"c",0]],[["oeuf",1.0,"",0]],[["persil",2.0,"s",0]],[["patefraiche",0,"",0]]],
+"42":[[["basmati",0.75,"c",0]],[["brocoli",2.0,"c",0],["chouf",1.0,"c",0],["poivron",1,"c",0]],[["olive",2.0,"t",0]],[["crevette",12.0,"oz",0]],[["paprika",0.5,"t",0]],[["italien",0.5,"t",0]],[["sel",0,"",0],["poivre",0,"",0],["persil",0,"",0]],[["ail",2.0,"gousse",0]],[["citron",0.5,"",0]]],
+"43":[[["patate",400.0,"g",0]],[["persil",0,"",0],["sel",0,"",0],["poivre",0,"",0]],[["panko",0.25,"c",0]],[["parmesan",2.0,"s",0]],[["olive",1.0,"t",0]],[["citron",0.5,"z",0]],[["ailsec",0.5,"t",0]],[["aiglefin",2.0,"filet",0]],[["dijon",2.0,"t",0]],[["asperge",1.0,"botte",0]],[["citron",1.0,"",0]]],
+"44":[[["patate",350.0,"g",0]],[["olive",4.0,"t",0]],[["dijon",2.0,"t",0]],[["sirop",2.0,"t",0]],[["citron",1.0,"t",0]],[["ail",1.0,"gousse",0]],[["thymf",0,"",0],["poivre",0,"",0]],[["saumon",2.0,"filet",0]],[["brocoli",4.0,"c",0]]],
+"45":[[["basmati",0.75,"c",0]],[["legumes",4.0,"c",0]],[["olive",4.0,"t",0]],[["tilapia",2.0,"filet",0]],[["ail",0,"gousse",0],["citron",0,"",0],["paprika",0,"",0],["origan",0,"",0]],[["yogourt",0.25,"c",0]],[["dijon",0,"",0],["herbes",0,"",0],["poivre",0,"",0]]],
+"46":[[["basmati",0.75,"c",0]],[["surlonge",10.0,"oz",0]],[["huile",2.0,"t",0]],[["rouge",1.0,"",0]],[["brocoli",2.0,"c",0]],[["champ",1.0,"c",0]],[["mange",1.0,"c",0]],[["ail",0,"gousse",0],["gingembre",0,"",0]],[["soya",1.0,"s",0]],[],[["rizvin",1.0,"s",0]],[["miel",1.0,"t",0]],[["fecule",1.0,"t",0]],[["sesame",0.5,"t",0]]],
+"47":[[["basmati",0.75,"c",0]],[["legumes",4.0,"c",0]],[["filetporc",10.0,"oz",0]],[["pomme",1.0,"",0]],[["huile",2.0,"t",0]],[["ail",0,"gousse",0],["thymf",0,"",0]],[["dijon",2.0,"t",0]],[["sirop",2.0,"t",0]],[["cidre",2.0,"t",0]],[]],
+"48":[[["pate",4.0,"oz",0]],[["olive",1.0,"t",0]],[["crevette",12.0,"oz",0]],[["ail",2.0,"gousse",0]],[["passata",1.0,"c",0]],[["italien",0,"",0],["poivre",0,"",0]],[["epinard",3.0,"c",0]],[["creme15",0.25,"c",0]],[["parmesan",2.0,"s",0]]],
+"49":[[["linguine",5.0,"oz",0]],[],[["asperge",1.0,"botte",0]],[["beurre",1.0,"s",0]],[["ail",2.0,"gousse",0]],[["creme15",0.333333,"c",0]],[["citron",0.5,"z",0]],[["parmesan",0.25,"c",0]],[["homard",10.0,"oz",0]],[["citron",2.0,"s",0]],[["persil",0,"",0]]],
+"50":[[["linguine",5.0,"oz",0]],[["pouleth",1.0,"lb",0]],[["panko",0.333333,"c",0]],[["parmesan",0.25,"c",0]],[["oeuf",1.0,"",0]],[["ail",2.0,"gousse",0]],[["italien",1.0,"t",0]],[["origan",0.5,"t",0]],[["sel",0.5,"t",0]],[["poivre",0,"",0]],[["huile",2.0,"t",0]],[["ail",1.0,"t",0]],[["passata",2.0,"c",0]],[["epinard",0,"",1]],[["creme15",0.5,"c",0]],[["parmesan",4.0,"s",0]]],
+"51":[[["jasmin",0.5,"c",0]],[["poitrine",2.0,"",0]],[["ailsec",0.5,"t",0]],[["paprika",0.5,"t",0]],[["sel",0,"",0],["poivre",0,"",0]],[["avocathuile",2.0,"t",0]],[["mange",1.0,"c",0]],[["edamame",0.5,"c",0]],[["concombre",0.5,"c",0]],[["carotte",0.5,"c",0]],[["avocat",0.5,"",0]],[["soya",1.0,"s",0]],[["lime",1.0,"s",0]],[["miel",1.0,"t",0]],[["sesame",0.5,"t",1]],[["gingembre",0.5,"t",1]]],
+"52":[[["sushi",4.0,"pers",0]],[["sushiPoisson",1,"lb",0]],[["concombre",0,"",0]],[["edamame",0,"",0]],[["oignonr",0,"",0]],[["carotte",0,"",0]],[["avocat",0,"",0]],[["mangue",0,"",0]],[["graines",0,"",0]],[["oeufpoisson",0,"",0]],[["mayoepice",0,"",0]],[["soya",0,"",0]],[["soya",4.0,"s",0]],[["sesame",2.0,"t",0]],[["rizvin",2.0,"t",0]],[["sriracha",1.0,"t",0]],[["gingembre",1.0,"t",0]],[["ail",0.5,"t",0]],[["graines",1.0,"t",0]],[["vertoignon",2.0,"",0]]],
+"53":[[["saumon",720.0,"g",0]],[["mayo",3.0,"s",0]],[["dijon",1.0,"s",0]],[["echalote",1.0,"",0]],[["citron",1.0,"",0]]],
+"54":[[["nouille",4,"cuit",0]],[["beurre0",1.0,"s",0]],[["oignon",1.0,"",0]],[["thon",1.0,"boîte × 200 g",0]],[["soupecel",1.0,"boîte × 284 mL",0]],[["lait",0.5,"c",0]],[["sel",0.5,"t",0]],[["poivre",0,"",0]],[["cheddar",120.0,"g",0]],[["pois",0.5,"c",0]],[["panko",0.333333,"c",0]],[["beurre",1.0,"s",0]],[["graisse",0,"",0]]],
+"55":[[["poitrine",5.0,"",0]],[["patated",1.0,"",0]],[["oignon",1.0,"",0]],[["ail",3.0,"gousse",0]],[["citron",1.0,"",0]],[["olive",1.0,"s",0]],[["paprika",2.0,"t",0]],[["ailsec",2.0,"t",0]],[["cumin",2.0,"t",0]],[["cannelle",1.0,"t",0]],[["origan",1.0,"t",0]],[["sel",1.5,"t",0]]],
+"56":[[["cassonade",1.0,"s",0]],[["paprikaf",1.0,"s",0]],[["poudrechili",2.0,"t",0]],[["sel",2.0,"t",0]],[["poivre",1.0,"t",0]],[["cayenne",0.5,"t",0]],[["oignonsec",2.0,"t",0]],[["ailsec",2.0,"t",0]],[["origan",1.0,"t",0]],[["cote",2,"carré",0]],[],[["cidre",0.5,"c",0]],[["bbq",1.0,"c",0]]],
+"57":[[["olive",2.0,"s",0]],[["crevette",1.5,"lb",0]],[["ail",3.0,"gousse",0]],[["creme35",1.0,"c",0]],[["bouillonp",0.5,"c",0]],[["ailsec",1.0,"t",0]],[["italien",1.0,"t",0]],[["parmesan",0.5,"c",0]],[["epinard",1.0,"c",0]],[["tomatesec",0.5,"c",0]]],
+"58":[[["patate",5.0,"",0]],[["lait",0.25,"c",0]],[["beurre",2.0,"s",0]],[["sel",0,"",0]],[["poivre",0,"",0]]],
+"59":[[["patate",10,"",0]],[["oeuf",6.0,"",0]],[["oignon",1.0,"",0]],[["cornichon",0.333333,"c",0]],[["mayo",0.75,"c",0]],[["vinaigre",3.0,"s",0]],[["moutarde",2.0,"s",0]],[["sucre",1.0,"s",0]],[["sel",1.0,"t",0]],[["poivre",0.25,"t",0]],[["oeuf",1.0,"",0]],[["paprika",0,"",0]]],
+"60":[[["epinard",170.0,"g",0]],[["cheddar",0.333333,"c",0]],[["pomme",1.0,"",0]],[["oignonr",0.333333,"c",0]],[["canneberge",0.25,"c",0]],[["amande",0.333333,"c",0]],[["pavot",3.0,"s",0]]],
+"61":[[["fusilli",4.0,"c",0]],[["cerise",8.0,"oz",0]],[["bocconcini",8.0,"oz",0]],[["epinard",1.0,"c",0]],[["basilic",0.5,"c",0]],[["olive",0.5,"c",0]],[["balsamique",0.25,"c",0]],[["miel",1.0,"s",0]],[["ail",1.0,"gousse",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"62":[[["olive",2.0,"s",0],["cidre",2.0,"s",0],["dijon",0.5,"t",0],["miel",1.0,"s",0],["poivre",0,"",0]],[["olive",1.0,"t",0]],[["pacane",3.0,"oz",0]],[["sel",0.5,"t",0]],[["sirop",1.0,"t",0]],[["pomme",1.0,"",0]],[["romaine",1.0,"tête",0]],[["chevre",3.0,"oz",0]]],
+"63":[[["cerise",21.0,"oz",0]],[["cerise",10.5,"oz",0]],[["poisChiche",1.0,"boîte × 14,5 oz",0]],[["concombre",1.5,"",0]],[["avocat",2.0,"",0]],[["persil",0.25,"c",0]],[["feta",3.0,"oz",0]],[["crevettecuite",1.0,"c",1]],[["olive",0.5,"c",0]],[["citron",0.25,"c",0]],[["dijon",1.0,"t",0]],[["ail",2.0,"gousse",0]],[["sel",0.25,"t",0]],[["basilic",1.0,"s",0]],[["origan",0.75,"t",0]]],
+"64":[[["mais",2.0,"boîte × 341 mL",0]],[["harnoir",2.0,"boîte × 540 mL",0]],[["roma",8.0,"",0]],[["oignonr",1.0,"",0]],[["coriandre",0.75,"c",0]],[["jalapeno",2.0,"",0]],[["lime",0.25,"c",0]],[["sel",0.5,"t",0]],[["chips",0,"",0]]],
+"65":[[["miracle",1.0,"s",0]],[["sure",0.5,"c",0]],[["lait",3.0,"s",0]],[["sucre",2.0,"t",0]],[["citron",2.0,"t",0]],[["oeuf",4.0,"",0]],[["bacon",6.0,"tranche",0]],[["epinard",227.0,"g",0]],[["champ",1.0,"c",0]],[["parmesan",0.5,"c",0]]],
+"66":[[["verdure",2.0,"c",0]],[["concombre",0.5,"c",0]],[["tomate",0.5,"c",0]],[["poivron",0.25,"",0]],[["thon",1.0,"boîte × 170 g",0]],[["poisChiche",0.5,"c",0]],[["feta",1.0,"s",1]],[["olive",1.0,"t",0]],[["citron",1.0,"s",0]],[["dijon",1.0,"t",0]],[["poivre",0,"",0],["ail",0,"gousse",0],["origan",0,"",0]]],
+"67":[[["pouletc",4.0,"oz",0]],[["verdure",2.0,"c",0]],[["avocat",0.25,"",0]],[["concombre",0.5,"c",0]],[["cerise",0.5,"c",0]],[["vert",0.25,"c",0]],[["feta",0,"",1]],[["olive",1.0,"t",0]],[["citron",0,"",0],["poivre",0,"",0],["herbes",0,"",0]]],
+"68":[[["quinoa",0.5,"c",0]],[],[["roma",2.0,"",0]],[["epinard",0.5,"c",0]],[["oignonr",0.333333,"c",0]],[["citron",2.0,"s",0]],[["olive",2.0,"s",0]],[["sel",0.5,"t",0]],[["epinard",0,"",0]],[["avocat",2.0,"",0]],[["feta",0.25,"c",0]],[["crevettecuite",16.0,"oz",0]]],
+"69":[[["rizlong",2.0,"c",0]],[],[["soya",0.5,"c",0]],[["huile",0.5,"c",0]],[["soupeoignon",1.0,"sachet",0]],[["oignon",1.0,"",0]],[["champboite",1.0,"boîte × 284 mL",0]],[["vert",1.0,"",0]],[["celeri",1.0,"branche",0]],[["pouletc",3.0,"c",0]]],
+"70":[[["patateg",1.0,"paquet × 650 g",0]],[["soupecel",1.0,"boîte × 284 mL",0]],[["soupep",1.0,"boîte × 284 mL",0]],[["cheddar",1.0,"c",0]],[["lait",1.0,"c",0]],[["sure",0.5,"c",0]],[["oignon",0.5,"c",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"71":[[["olive",2.0,"s",0]],[["citron",1.0,"",0]],[],[["vinrougevin",2.0,"s",0]],[["persil",2.0,"s",0]],[["basilicsec",2.0,"t",0]],[["ail",2.0,"t",0]],[["origan",1.0,"t",0]],[["sel",1.0,"t",0]],[["poivre",0,"",0]],[["haut",1.0,"lb",0]],[["olive",1.0,"s",0]],[["romaine",4.0,"c",0]],[["concombre",1.0,"",0]],[["roma",2.0,"",0]],[["oignonr",1.0,"",0]],[["avocat",1.0,"",0]],[["olives",0.333333,"c",1]],[["citron",0.5,"",0]]],
+"72":[[["boeufh",2.0,"lb",0]],[["oignon",1.0,"",0]],[["vert",1.0,"",0]],[["rouge",1.0,"",0]],[["champ",4.0,"c",0]],[["celeri",4.0,"branche",0]],[["chiliheinz",2.0,"bouteille × 750 mL",0]],[["des",2.0,"boîte × 540 mL",0]],[["saucetom",1.0,"boîte × 398 mL",0]],[["patetom",2.0,"boîte × 156 mL",0]],[["origan",1.0,"s",0]],[["thym",1.0,"t",0]],[["basilicsec",1.0,"t",0]],[["piment",1.0,"t",0]],[["marjolaine",1.0,"t",0]],[["cassonade",1.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"73":[[["mayo",0.5,"c",0]],[["ketchup",2.0,"s",0]],[["sriracha",2.0,"s",0]],[["worc",1.0,"t",0]],[["ailsec",0.5,"t",0]],[["poivre",0.25,"t",0]]],
+"74":[[["miel",0.25,"c",0]],[["dijon",0.25,"c",0]],[["mayo",0.25,"c",0]],[["citron",1.0,"s",0]],[["paprika",0.25,"t",0]]],
+"75":[[["beurre",6.0,"s",0]],[["citron",0.5,"",0]],[["ail",4.0,"gousse",0]],[["dijon",1.0,"s",0]],[["cayenne",0,"",0]],[["paprika",0.25,"t",0]],[["persil",2.0,"s",0]],[["ciboulette",1.0,"s",0]],[["thym",2.0,"t",0]],[["piment",0.25,"t",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"76":[[["sure",0.75,"c",0]],[["mayo",0.25,"c",0]],[["avocat",1.0,"",0]],[["ranch",1.0,"s",0]],[["citron",1.0,"t",0]],[]],
+"77":[[["sucre",0.5,"c",0]],[["ketchup",5.0,"s",0]],[["rizvina",0.5,"c",0]],[["soya",1.0,"s",0]],[["ailsec",0.5,"t",0]],[["sel",0.25,"t",0]]],
+"78":[[["mayo",0.5,"c",0]],[["basilic",2.0,"c",0]],[["ail",3.0,"gousse",0]],[["citron",1.5,"s",0]]],
+"79":[[["olive",1.0,"t",0]],[["ail",1.0,"gousse",0]],[["passata",1.0,"c",0]],[["creme15",0.25,"c",0]],[["parmesan",2.0,"s",0]],[["italien",1.0,"t",0]],[["sel",0,"",0],["poivre",0,"",0]],[["epinard",3.0,"c",1]],[["piment",0,"",1]],[["basilic",0,"",1]]],
+"80":[[["olive",1.0,"t",0]],[["citron",1.0,"s",0]],[["dijon",1.0,"t",0]],[],[["poivre",0,"",0],["ail",0,"gousse",0],["origan",0,"",0]]],
+"81":[[["cassonade",1.0,"c",0]],[["ketchup",1.0,"c",0]],[],[["vinaigre",0.333333,"c",0]],[["oignon",1.0,"",0]],[["worc",1.0,"s",0]]],
+"82":[[["cornichon",1.0,"jus",0]],[["ketchup",1.0,"c",0]],[["moutardes",3.0,"t",0]],[["vert",0.5,"",0]],[["oignon",1.0,"",0]],[["cassonade",4.0,"t",0]]],
+"83":[[["tomate",8.0,"c",0]],[["oignon",2.0,"",0]],[["jalapeno",3.0,"",1]],[["rouge",1.0,"",0]],[["jaune",1.0,"",0]],[["orange",1.0,"",0]],[["vert",3.0,"",0]],[["ail",4.0,"gousse",0]],[["patetom",2.0,"boîte × 156 mL",0]],[["cassonade",2.0,"s",0]],[["sel",1.0,"s",0]],[["paprika",2.0,"s",0]],[["origan",1.0,"s",0]],[["grainec",1.0,"s",0]],[["cidre",1.0,"c",0]],[["vinaigre",1.0,"c",0]]],
+"84":[[["ail",1.0,"bulbe",0]],[["sel",0.25,"t",0]],[["olive",0.5,"t",0]],[["poivre",0,"",0]],[["mayo",1.0,"c",0]]],
+"85":[[],[],[["bouillonp",1.0,"boîte × 284 mL",0]],[["fecule",2.0,"s",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"86":[[],[],[["fecule",2.0,"s",0]],[]],
+"87":[[["poudrechili",4.0,"s",0]],[["ailsec",1.0,"t",0]],[["oignonsec",1.0,"t",0]],[["piment",1.0,"t",0]],[["cayenne",0.25,"t",0]],[["origan",1.0,"t",0]],[["paprika",2.0,"t",0]],[["cumin",2.0,"s",0]],[["sel",3.0,"t",0]],[["poivre",4.0,"t",0]]],
+"88":[[["oignonr",2.0,"",0]],[["huile",0.5,"c",0]],[["rizvin",0.25,"c",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"89":[[["origan",2.0,"s",0]],[["basilicsec",1.5,"s",0]],[["persilsec",1.0,"s",0]],[["ailsec",2.0,"t",0]],[["oignonsec",1.0,"t",0]],[["aneth",1.0,"t",0]],[["thym",1.0,"t",0]],[["poivre",0.5,"t",0]],[["romarinsec",0.5,"t",1]]],
+"90":[[["homard",1.0,"lb",0]],[["mayo",0.333333,"c",0]],[["citron",2.0,"t",0]],[["celeri",0.25,"c",0]],[["persil",1.0,"t",0]],[["vertoignon",2.0,"t",0]],[["sriracha",0,"",0]],[["sel",0,"",0]],[["poivre",0,"",0]],[["hotdog",4.0,"",0]],[["beurre",2.0,"s",0]],[["laitue",0,"",1]]],
+"91":[[["thon",2.0,"boîte × 5 oz",0]],[["echalote",1.0,"",0]],[["mayo",2.0,"s",0]],[["citron",1.0,"s",0]],[["persil",1.0,"s",0]],[["sel",0.125,"t",0]],[["piquante",0,"",0]],[["poivre",0,"",0]],[["painble",4.0,"tranche",0]],[["tomate",2.0,"",0]],[["cheddar",0.5,"c",0]]],
+"92":[[["tournesol",1.0,"c",0]],[["epeautre",0.5,"c",0]],[["levuren",0.5,"c",0]],[["sel",0.5,"t",0]],[["huile",0.5,"c",0]],[["citron",2.0,"s",0]],[["patate",1.0,"",0]],[["carotte",1.0,"",0]],[["oignon",1.0,"",0]],[["celeri",1.0,"branche",0]],[["ail",1.0,"gousse",0]],[],[["thym",0.5,"t",0]],[["basilicsec",0.5,"t",0]],[["sauge",0.5,"t",0]],[["sarriette",0.5,"t",0]],[["poivre",0.5,"t",0]],[["moutardes",0.5,"t",0]],[["graisse",0,"",0]]],
+"93":[[["aile",2.0,"lb",0]],[["bbqepice",0,"",0]]],
+"94":[[["bacon",3.0,"tranche",0]],[["painmulti",2.0,"tranche",0]],[["tomate",1.0,"",0]],[["sel",0,"",0]],[["poivre",0,"",0]],[["mayo",1.0,"s",0]],[["laitue",0,"",0]]],
+"95":[[["sucre",2.0,"c",0]],[["beurre",0.5,"c",0]],[["lait",0.666667,"c",0]],[["guimauve",12.0,"",0]],[["pepite",2.0,"c",0]],[["vanille",1.0,"t",0]],[["noix",0,"",1]]],
+"96":[[["pomme",5.0,"",0]],[["sirop",0.75,"c",0]],[["farine",0.5,"c",0]],[["avoine",0.5,"c",0]],[["cassonade",0.5,"c",0]],[["sel",0,"",0]],[["beurre",0.5,"c",0]]],
+"97":[[["creamcheese",227.0,"g",0]],[["cassonade",0.5,"c",0]],[["caramel",2.0,"contenant × 227 g",0]],[["skor",2.0,"sachet × 200 g",0]],[["citron",1.0,"s",0]],[["pomme",8.0,"",0]]],
+"98":[[["graham",2.0,"c",0]],[["beurre",0.5,"c",0]],[["creamcheese",250.0,"g",0]],[["sucre",1.0,"c",0]],[["cool",1.0,"contenant × 1 L",0]],[["ceriseboite",1.0,"boîte × 540 mL",0]]],
+"99":[[["gateau",1.0,"boîte",0]],[["oeuf",4.0,"",0]],[["huile",1.0,"c",0]],[["mandarine",2.0,"boîte × 284 mL",0]],[["ananasb",1.0,"boîte × 398 mL",0]],[["poudingv",153,"g",0]],[["cool",1.0,"contenant × 1 L",0]],[],[["fraise",0,"",1],["kiwi",0,"",1]]],
+"100":[[["farine",2.0,"c",0]],[["sucre",1.0,"c",0]],[["soda",1.0,"t",0]],[["sel",0.5,"t",0]],[["cacao",0.5,"c",0]],[["miracle",1.0,"c",0]],[["vanille",0.5,"t",0]],[["grenoble",1.0,"c",0]],[]],
+"101":[[["avocat",1.0,"",0]],[["cacao",3.0,"s",0]],[["sirop",3.0,"s",0]],[["lait",3.0,"s",0]],[["vanille",1.0,"t",0]],[["fruit",1.0,"c",0]]],
+"102":[[["farine",1.5,"c",0]],[["beurre",0.75,"c",0]],[["pacane",1.0,"c",0]],[["creamcheese",227.0,"g",0]],[["sucreGlace",1.0,"c",0]],[["cool",1.0,"contenant × 1 L",0]],[["poudingv",96,"g",0]],[["poudingc",1.0,"paquet × 3,4 oz",0]],[["lait",3.0,"c",0]],[],[["chocolat",0,"",1]]],
+"103":[[["sucre",1.0,"c",0]],[["farine",2.0,"c",0]],[["soda",1.0,"t",0]],[["vanille",1.0,"t",0]],[["sure",3.0,"s",0]],[["oeuf",2.0,"",0]],[["beurre",0.5,"c",0]],[["banane",3.0,"",0]],[["pepite",0.75,"c",0]]],
+"104":[[["farine",1.5,"c",0]],[["avoine",1.0,"c",0]],[["amandef",0.5,"c",0]],[["cassonade",1.5,"c",0]],[["sel",1.0,"t",0]],[["poudre",1.0,"s",0]],[["huile",0.5,"c",0]],[["oeuf",3.0,"",0]],[["lait",0.5,"c",0]],[["bleuet",2.0,"c",0]]],
+"105":[[["sucre",3.0,"s",0]],[["cassonade",3.0,"s",0]],[["farine",11.0,"s",0]],[["cannelle",0.5,"t",0]],[["sel",0,"",0]],[["beurre0",5.0,"s",0]],[["farine",2.5,"c",0]],[["poudre",2.5,"t",0]],[["sel",1.0,"t",0]],[["cannelle",2.0,"t",0]],[["sucre",0.75,"c",0]],[["oeuf",2.0,"",0]],[["beurre0",4.0,"s",0]],[["huile",0.25,"c",0]],[["lait",1.0,"c",0]],[["vanille",1.5,"t",0]],[["pomme",1.0,"c",0]]],
+"106":[[["poitrine",3.0,"",0]],[["olive",1.0,"s",0]],[["ailsec",1.5,"t",0]],[["oignonsec",1.0,"t",0]],[["paprika",1.0,"t",0]],[["origan",1.0,"t",0]],[["sel",0.75,"t",0]],[["poivre",0.5,"t",0]],[["citron",1.0,"s",0]]],
+"107":[[["levure",2.0,"t",0]],[["sucre",1.0,"s",0]],[],[["farine",3.0,"c",0]],[["sel",1.0,"t",0]],[["olive",2.0,"s",0]]],
+"108":[[["boeufh",1.5,"lb",0]],[["sel",0.25,"t",0]],[["selail",0.5,"t",0]],[["seloignon",0.5,"t",0]],[["paprika",0.5,"t",0]],[["poivre",0.25,"t",0]],[["cayenne",0.5,"t",0]],[["origan",0.5,"t",0]],[["chapelure",0.5,"c",0]]],
+"109":[[["echalote",1.0,"",0]],[["ail",1.0,"t",0]],[["huile",0,"",0]],[["boeufh",1.0,"lb",0]],[["tacos",3.0,"s",0]],[],[["creamcheese",250.0,"g",0]],[["sure",0.5,"c",0]],[["tacos",1.5,"t",0]],[["salsa",1.0,"bouteille × 418 mL",0]],[["tomate",0,"",0],["poivron",0,"",0],["laitue",0,"",0],["cheddar",0,"",0]]],
+"110":[[["farine",3.5,"c",0]],[["sel",0.5,"t",0]],[["oeuf",4.0,"",0]],[],[["olive",1.0,"t",0]]],
+"114":[[["dinde",15,"lb",0]],[["carotte",2.0,"",0]],[["oignon",1.0,"",0]],[["celeri",1.0,"branche",0]],[["farce",0,"",0]],[["beurre",0,"",0]],[["bouillonp",1.0,"boîte × 284 mL",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"115":[[["patate",3.0,"",0]],[["sel",0,"",0],["poivre",0,"",0]],[["beurre",2.0,"s",0]],[["bouillonp",0.25,"c",0]],[["oignon",1.0,"",0]],[["sarriette",1.0,"s",0]],[["pain",10.0,"tranche",0]],[["bouillonp",0,"",0]]],
+"117":[[["jambonos",8,"lb",0]],[],[["cassonade",0.5,"c",0]],[["sirop",0.25,"c",0]],[["moutarde",2.0,"s",0]]],
+"118":[[["patate",0,"",0]],[["champ",0,"",0]],[["brocoli",0,"",0]],[["chouf",0,"",0]],[["poivron",0,"",0]],[["oignon",0,"",0]],[["courgette",0,"",0]],[["boeuf",0,"",0]],[["poulet",0,"",0]],[["petoncle",0,"",0]],[["crevette",0,"",0]],[["bacon",0,"",0]],[["baguette",0,"",0]],[["fromageR",0,"",0]],[["sel",0,"",0],["poivre",0,"",0]]],
+"119":[[["bouillonb",2.25,"c",0]],[["soupeoignon",1.0,"sachet",0]],[],[["vinrouge",1.0,"c",0]],[["ail",3.0,"gousse",0]],[["laurier",1.0,"",0]],[["girofle",3.0,"",0]],[["worc",1.0,"s",0]],[["tabasco",0,"",0]],[["chiliheinz",0.666667,"c",0]],[["patate",0,"",0]],[["champ",0,"",0]],[["brocoli",0,"",0]],[["chouf",0,"",0]],[["carotte",0,"",0]],[["asperge",0,"",0]],[["poivron",0,"",0]],[["courgette",0,"",0]],[["boeuf",0,"",0]],[["poulet",0,"",0]],[["petoncle",0,"",0]],[["crevette",0,"",0]],[["baguette",0,"",0]],[["sel",0,"",0],["poivre",0,"",0]]]};
+
+// A canonical product can have several recipes, units and preparations.
+// Convert compatible amounts before rounding once for the whole shopping trip.
+function amount(x){
+ const whole=Math.floor(x+1e-5),f=x-whole;
+ if(f<.0001)return String(whole);
+ const fraction=['','⅛','¼','⅜','½','⅝','¾','⅞'][Math.round(f*8)];
+ if(Math.abs(f*8-Math.round(f*8))<.001&&fraction)return (whole?whole+' ':'')+fraction;
+ if(Math.abs(f-1/3)<.001||Math.abs(f-2/3)<.001)return (whole?whole+' ':'')+(f<.5?'⅓':'⅔');
+ return (Math.round(x*100)/100).toLocaleString('fr-CA');
 }
-const fractions={'⅛':3,'¼':6,'⅓':8,'⅜':9,'½':12,'⅝':15,'⅔':16,'¾':18,'⅞':21};
-const unitNames={'tasse':'tasse','tasses':'tasse','c. à soupe':'c. à soupe','c. à thé':'c. à thé','gousse':'gousse','gousses':'gousse','branche':'branche','branches':'branche','tranche':'tranche','tranches':'tranche','botte':'botte','bottes':'botte','boîte':'boîte','boîtes':'boîte','bouteille':'bouteille','bouteilles':'bouteille','paquets':'paquet','paquet':'paquet','sacs':'sac','sac':'sac','contenants':'contenant','contenant':'contenant','g':'g','oz':'oz','lb':'lb','kg':'kg','ml':'mL'};
-function amount(n){
- const rest=n%24,whole=Math.floor(n/24);
- if(!rest)return String(whole);
- let x=rest,y=24;
- while(y)[x,y]=[y,x%y];
- return (whole?whole+' ':'')+(Object.keys(fractions).find(f=>fractions[f]===rest)||rest/x+'/'+24/x);
-}
-function splitLine(line){
- if(line.startsWith('Vinaigrette : '))return line.slice(14).replace(' et du poivre',', poivre').split(', ');
- if(line.startsWith('Garnitures : '))return line.slice(13).split(', ').map(x=>x.replace(' (au goût)','')+' (garniture au goût)');
- if(line.startsWith('Sel, poivre et matière'))return ['Sel','Poivre','Matière grasse pour le moule'];
- if(line==='Sarriette, sel et poivre au goût')return ['Sarriette au goût','Sel au goût','Poivre au goût'];
- if(/^(Sel(?: de mer| kasher)? et poivre|Ail et (thym|gingembre)$)/.test(line))return line.split(' et ');
- if(line==='Eau, poivre, ail et origan, au goût')return ['Eau','Poivre au goût','Ail au goût','Origan au goût'];
- if(line==='Ail, citron, paprika et origan')return ['Ail','Citron','Paprika','Origan'];
- if(line==='Jus de citron, poivre et herbes')return ['Jus de citron','Poivre','Herbes'];
- if(line==='Sel, poivre et persil')return ['Sel','Poivre','Persil'];
- if(line==='Persil frais et pain croûté')return ['Persil frais','Pain croûté'];
- if(line.startsWith('Fraises et kiwi'))return ['Fraises (facultatif)','Kiwi (facultatif)'];
- return [line];
-}
-function parseLine(source){
- const raw=source.trim();
- const weight=raw.match(/^([\d⅛¼⅓⅜½⅝⅔¾⅞ ]+) (lb|oz) \((\d+) g\) (?:de |d’)(.+)$/);
- if(weight&&!/\bou\b|\d|[()]/.test(weight[4])){
-  const name=weight[4].replace(/, (?:décortiquées|en dés|pelées|en lardons|coupé en petits morceaux|en petits morceaux).*$/,'').replace(', crus',' crus').replace(', crues',' crues');
-  const unit=weight[2],num=weight[1].split(' ');
-  const qty=num.reduce((s,v)=>s+(fractions[v]||Number(v)*24),0);
-  return {key:plain(name)+'|'+unit+'g',name,unit,qty,grams:+weight[3],aisle:aisle(name)};
+const plural=(u,q)=>q>=2?u.replace(/^(boîte|contenant|paquet|sac|bouteille|mesure|gousse|filet|tête|branche|tranche|sachet|botte|bulbe|carré|canette)\b/,'$1s'):u;
+const produce={poivron:1,oignon:1,oignonr:1,carotte:2,patate:1,navet:.5,rouge:1,vert:1,tomate:1.5,pomme:1,echalote:5,concombre:.5,vertoignon:6,celeri:3,romaine:.2,citron:4,lime:8};
+const discrete=new Set('ail avocat banane oignon navet patate carotte rouge vert jaune orange tomate roma pomme lime citron echalote concombre vertoignon oignonr celeri romaine poivron jalapeno'.split(' '));
+const liquid=new Set('bouillonp bouillonb chiliheinz salsa patetom des saucetom'.split(' '));
+function volume(t){
+ const cups=t/48;
+ if(t>=12){
+  const friendly=[0,1/8,1/4,1/3,3/8,1/2,5/8,2/3,3/4,7/8,1];
+  const goal=Math.floor(cups)+friendly.find(f=>f>=cups%1-.00001);
+  const rounded=goal>cups+.00001;
+  if(!rounded||t>=24)return (rounded?'≈ ':'')+amount(goal)+(goal>=2?' tasses':' tasse');
  }
- const hit=raw.match(/^(?:(\d+)(?:\s+([⅛¼⅓⅜½⅝⅔¾⅞]))?|([⅛¼⅓⅜½⅝⅔¾⅞]))\s+(?:(c\. à soupe|c\. à thé|tasses?|gousses?|branches?|tranches?|bottes?|boîtes?|bouteilles?|paquets?|sacs?|contenants?|lb|oz|mL|kg|g)\s+)?(?:de |d’)?(.+)$/i);
- let name=hit?hit[5]:raw,unit=hit&&hit[4]?unitNames[hit[4].toLowerCase()]:'';
- const qty=hit?(+(hit[1]||0)*24+(fractions[hit[2]||hit[3]]||0)):0;
- const ambiguous=!hit||/^du |^des |^d’environ/.test(name)||/^(?:à |ou |et )|(?:\bou\b|\bet\b|facultati|au besoin|environ|au goût|[()%;:]|\d|pour | ou plus)/i.test(name);
- if(ambiguous){
-  const label=hit?raw.replace(/^[\d⅛¼⅓⅜½⅝⅔¾⅞ ]+(?:(?:ou|à) [\d⅛¼⅓⅜½⅝⅔¾⅞ ]+)?(?:(?:c\. à (?:soupe|thé)|tasses?|lb|oz|g|mL) )?(?:\([^)]+\) )?(?:de |d’)?/,''):raw;
-  return {key:(hit?'line:':'free:')+plain(raw)+(hit?':'+raw:''),name:raw,unit:'',qty:0,aisle:aisle(label.replace(/^Environ [\d⅛¼⅓⅜½⅝⅔¾⅞ ]+(?:oz|lb) \([^)]+\) de /,'')),literal:!!hit};
- }
- name=name.replace(/,\s*(?:finement |grossièrement )?(?:haché|coupé|râpé|tranché|pelé|émincé|battu|en dés|en petits|en gros|en rondelle|en julienne|en morceaux|divisé|ramolli|décortiqué|égoutté|épépiné).*$/i,'')
-  .replace(/ (?:finement |fraîchement |grossièrement )?(?:haché|émincé|râpé|battu|ramolli|fondu|tranché|pelé|pressé|coupé)[es]*(?: finement| en (?:dés|cubes|morceaux|deux))?$/i,'')
-  .replace(/^œufs?(?: légèrement)?(?: cuits? durs?)?$/i,'œuf')
-  .replace(/^(oignon|carotte|tomate|poivron|avocat|concombre|pomme|patate|banane|navet|échalote|citron|œuf)s$/i,'$1')
-  .replace(/^pommes? de terre$/i,'patate').replace(/^farine tout usage$/i,'farine').replace(/^sucre blanc$/i,'sucre');
- const key=plain(name)+'|'+unit;
- return {name,unit,qty,key,aisle:aisle((['gousse','branche','boîte','bouteille'].includes(unit)?unit+' ':'')+name)};
+ if(t>=3&&t/3*8%1<.0001)return amount(t/3)+' c. à soupe';
+ if(t<6)return amount(t)+' c. à thé';
+ return Math.round(t*5)+' mL';
 }
-function describe(item){
- let {name,unit,qty,literal,parts}=item;
- if(!qty)return (literal&&parts.length>1?parts.length+' × (':'')+name+(literal&&parts.length>1?')':'');
- const many=qty>=48;
- if(item.grams)return amount(qty)+' '+unit+' ('+item.grams.toLocaleString('fr-CA')+' g)'+(/^[aehiouyéèœ]/i.test(name)?' d’':' de ')+name;
- if(unit){
-  if(many&&!/^(c\.|lb$|oz$|g$|kg$|mL$)/.test(unit))unit+='s';
-  return amount(qty)+' '+unit+(/^(lb|oz|g|kg|mL)$/.test(unit)?' ':/^[aehiouyéèœ]/i.test(name)?' d’':' de ')+name;
+function summarize(item){
+ const k=item.key,units=new Map();
+ let approx=false;
+ const add=(u,v)=>units.set(u,(units.get(u)||0)+v);
+ for(const p of item.parts){
+  let {qty:q,unit:u}=p;
+  if(!q)continue;
+  if(p.r.id===42&&['brocoli','chouf','poivron'].includes(k))approx=true;
+  if(u==='c'||u==='s'||u==='t'){q*=u==='c'?48:u==='s'?3:1;u='t'}
+  if(u==='lb'){q*=16;u='oz'}
+  if(u==='oz'&&k==='beurre0'){q*=6;u='t'}
+  if(u==='t'&&produce[k]){
+   q=q*produce[k]/48;approx=true;
+   u=k==='celeri'?'branche':k==='romaine'?'tête':'';
+  }
+  if(u==='t'&&k==='ail'){u='gousse';approx=true}
+  if(u==='g'&&k==='patate'){q/=150;u='';approx=true}
+  if(k==='citron'&&u==='z'){add('z',q);continue}
+  
+  if(k==='rizlong'&&u==='cuit'){q/=3;u='c';approx=true}
+  if(k==='saumon'&&u==='filet'&&item.parts.some(x=>x.unit==='g')){q*=170;u='g';approx=true}
+  if(k==='fromage'||k==='cheddar'){
+   if(u==='t'){q=q*120/48;u='g';approx=true}
+  }
+  add(u,q);
  }
- if(many&&/^(gros oignon|petit oignon|oignon moyen|poivron rouge|poivron vert|oignon jaune|oignon rouge|gros poivron rouge|gros poivron vert|petit navet|grosse carotte|pomme moyenne|patate moyenne|grosse échalote|oignon blanc)$/.test(name))name=name.split(' ').map(w=>w.endsWith('s')?w:w+'s').join(' ');
- if(many&&/^(oignon|carotte|tomate|poivron|avocat|concombre|pomme|patate|banane|navet|échalote|citron|œuf)$/i.test(name))name+='s';
- return amount(qty)+(qty<24&&/^[aeiouéœ]/i.test(name)?' d’':' ')+name;
+ // Both zest and juice can come from the same fruit.
+ if(units.has('z')){units.set('',Math.max(units.get('')||0,units.get('z')));units.delete('z')}
+ if(units.has('g')&&units.has('oz')){
+  add('g',units.get('oz')*28.34952);units.delete('oz');
+ }
+ if(liquid.has(k)&&units.size>1){
+  let total=0;
+  for(const [u,q] of [...units]){
+   const size=/× (\d+) mL/.exec(u);
+   if(size||u==='ml'||u==='t'){
+    total+=q*(size?Number(size[1]):u==='t'?5:1);units.delete(u);
+   }
+  }
+  if(total)add('ml',total);
+ }
+ if(k==='thon'&&units.size>1){
+  const n=[...units.values()].reduce((a,b)=>a+b,0);
+  const w=[...units].reduce((v,[u,q])=>v+q*(u.endsWith('oz')?142:parseInt(u.split(' × ')[1])),0);
+  units.clear();add('boîte',n);item.suffix=' ('+w+' g)';
+ }
+ const amounts=[];
+ for(let [u,q] of units){
+  if(discrete.has(k)&&['','branche','gousse','tête'].includes(u))q=Math.ceil(q-.00001);
+  if(u==='t'){amounts.push(volume(q));continue}
+  if(u==='ml'){amounts.push(q>=1000?amount(q/1000)+' L':Math.ceil(q-.0001)+' mL');continue}
+  if(u==='g'){amounts.push(q>=1000?amount(q/1000)+' kg':Math.round(q)+' g');continue}
+  if(u==='oz'&&q>=16){amounts.push(amount(q/16)+' lb');continue}
+  if(u==='cuit'){amounts.push(amount(q)+(k==='nouille'?' tasses cuites':' tasses de riz cuit'));continue}
+  if(u==='pers'){amounts.push('pour '+amount(q));continue}
+  if(u==='jus'){amounts.push(amount(q)+' tasse de jus');continue}
+  amounts.push((amount(q)+' '+plural(u,q)).trim());
+ }
+ item.optional=item.parts.every(p=>p.optional);
+ item.summary=((approx&&amounts.length?'≈ ':'')+amounts.join(' + ')+(item.suffix||'')).replace('≈ ≈ ','≈ ');
+ if(k==='pouletentier')item.summary=item.parts.length+' ('+item.summary+')';
+ if(k==='haut'&&units.has('')&&units.size>1)item.summary=item.summary.replace(' + ',' morceaux + ');
+ item.text=item.name+(item.summary?' — '+item.summary:'')+(item.optional?' (facultatif)':'');
+ item.token='product.'+k+'@'+item.parts.map(p=>p.r.id).join(',');
+ return item;
 }
 function shopping(){
- const map=new Map();
+ const items=new Map();
  for(const r of marketRecipes)if(selected.has(r.id)){
-  for(const line of r.ingredients)if(typeof line==='string')for(const source of splitLine(line)){
-   const item=parseLine(source);
-   const group=map.get(item.key)||{...item,qty:0,grams:0,parts:[]};
-   group.qty+=item.qty;group.grams+=item.grams||0;
-   group.parts.push({r,source});
-   map.set(item.key,group);
-  }
+  const sources=r.ingredients.filter(x=>typeof x==='string');
+  sources.forEach((source,index)=>{
+   for(const [key,qty,unit,optional] of recipesToProducts[r.id][index]){
+    if((key==='farce'&&selected.has(115))||(key==='spaghetti'&&selected.has(72))||(key==='patefraiche'&&selected.has(110)))continue;
+    if(!items.has(key)){
+     const [name,aisle]=products[key];
+     items.set(key,{name,aisle,key,parts:[]});
+    }
+    items.get(key).parts.push({r,source,qty,unit,optional});
+   }
+  });
  }
- const rows=[...map.values()];
- for(const item of rows){
-  item.text=describe(item);
-  item.token=item.key+'@'+item.parts.map(p=>p.r.id).join(',');
- }
- return rows.sort((a,b)=>a.aisle-b.aisle||a.name.localeCompare(b.name,'fr'));
+ return [...items.values()].map(summarize).sort((a,b)=>a.aisle-b.aisle||a.name.localeCompare(b.name,'fr'));
 }
-
 
 let groceryRows=[],pickFavourites=false;
 const shopCount=()=>selected.size+' recette'+(selected.size<=1?'':'s');
@@ -750,17 +1171,17 @@ function showMarket(pick=false){
  }else{
   groceryRows=shopping();
   $('#actions').innerHTML='<button data-action="print" aria-label="Imprimer la liste" title="Imprimer">'+icon('print')+'</button>';
-  const recipes=marketRecipes.filter(r=>selected.has(r.id));
+  
   const groups=departments.map((name,k)=>{
    const rows=groceryRows.map((i,n)=>i.aisle!==k?'':`<div class="grocery">
-    <label><input type="checkbox" data-item="${n}" ${bought.has(i.token)?'checked':''}><span>${i.text}</span></label>
-    <details><summary aria-label="Détail pour ${i.text.replaceAll('"','&quot;')}">${i.parts.length>1?i.parts.length+' '+icon('book'):''}${icon('down')}</summary>
+    <label><input type="checkbox" data-item="${n}" ${bought.has(i.token)?'checked':''}><span class="product">${i.name}${i.optional?'<small>Facultatif</small>':''}</span><span class="quantity">${i.summary}</span></label>
+    <details><summary aria-label="Détail pour ${i.text.replaceAll('"','&quot;')}">${icon('down')}</summary>
     ${i.parts.map(p=>'<p><strong>'+p.r.title+'</strong> · '+p.source+'</p>').join('')}</details>
     </div>`).join('');
    return rows?`<section class="department"><h3>${name}</h3>${rows}</section>`:'';
   }).join('');
   detail.innerHTML=`<div class="marketHead"><h2 id="dialog-title">Ma liste d’épicerie</h2>
-   <p id="recipeNames">${recipes.map(r=>r.title).join(' · ')}</p>
+   <p id="recipeNames">${shopCount()} · ${groceryRows.length} articles</p>
    <div class="listControls"><button class="primary" data-action="editList">Modifier les recettes</button><button class="soft" data-action="copyList">${icon('clipboard')} Copier</button></div>
    <div id="copied" role="status"></div></div>
    <div class="progress"><div id="progressLabel" role="status"></div><progress id="progress"></progress></div>
