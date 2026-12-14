@@ -1368,3 +1368,14 @@ new MutationObserver(wind).observe(modal,{attributes:true,attributeFilter:['open
 
 updateBasket();render();openPage();
 
+
+// Hysteresis keeps the bar steady during very small scroll reversals.
+const cookbookBar=document.querySelector('body>header');
+function syncCookbookBar(){
+ const y=window.scrollY;
+ if(y>56) cookbookBar.classList.add('compact');
+ else if(y<=12) cookbookBar.classList.remove('compact');
+}
+window.addEventListener('scroll',syncCookbookBar,{passive:true});
+window.addEventListener('pageshow',syncCookbookBar);
+syncCookbookBar();
