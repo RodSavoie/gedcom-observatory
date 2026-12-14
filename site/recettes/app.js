@@ -33,32 +33,96 @@ livre.chapters.forEach((name,i)=>chapter.add(new Option(name,i)));
 const plain=s=>s.toLocaleLowerCase('fr-CA').replaceAll('œ','oe').replaceAll('æ','ae').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const words=s=>plain(s).split(/ +/).map(w=>w.length>3?w.replace(/s$/,''):w);
 for(const r of livre.recipes){
+ r.times=readTimes(r.meta);
  r.slug=r.id+'-'+plain(r.title).replaceAll(' ','-');
  r.index=[r.title, r.ingredients.map(x=>x.h||x).join(' '),[r.subtitle,r.intro,livre.chapters[r.chapter],...r.notes.map(x=>x.h||x)].join(' ')].map(plain);
 }
+// Only use published timing fields. Temperatures, servings and amounts aren't times.
+function readTimes(meta){
+ const times=[];
+ for(let i=0;i<meta.length;i+=2){
+  const label=meta[i], value=meta[i+1];
+  if(!/\b(?:min|h)\b/i.test(value))continue;
+  const pieces=value.replace(/^Env\.\s*|^Au moins\s*| par côté$| ou plus$/gi,'').split(/\s+à\s+/);
+  const mins=pieces.map(t=>{
+   const h=t.match(/^(\d+)\s*h(?:\s*(\d+))?$/);
+   if(h)return +h[1]*60+Number(h[2]||0);
+   return parseInt(t,10)*(/^\d+$/.test(t)&&/^\d+ h$/.test(pieces.at(-1))?60:1);
+  });
+  const kind=/^Prép/.test(label)?'prep':/^(Repos|Au frais|Levée|Marinade|Dessalage)/.test(label)?'wait':'cook';
+  const title=kind==='prep'?'Prép.':label;
+  times.push({kind, label:title, value:value.replace(/^Env\. /,''),lo:mins[0],hi:/au moins|ou plus/i.test(value)?Infinity:mins.at(-1)});
+ }
+ return times;
+}
+function searchTerms(input){
+ let t=input.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const id=t.match(/^(?:#|n[°ºo]|numero|recette\s*(?:n[°ºo]|#)?)\s*(\d+)$/);
+ if(id)return {id:+id[1],terms:[]};
+ if(/\s\d+$/.test(t)&&livre.recipes.some(r=>r.index[0].includes(plain(t))))return {terms:words(input)};
+ const kind=t.match(/\b(prep(?:aration)?|cuisson|cook(?:ing)?|repos|marinade|au four|mijotage)\b/);
+ const op=t.match(/<=|>=|[<>≤≥]|\b(?:moins de|plus de|au plus|au moins|maximum|max|minimum|ou moins|ou plus|jusqu[ '’]a)\b/);
+ const match=t.match(/\b(\d+)\s*(?:(?:heures?|hrs?|h)\s*(\d{1,2})?\s*(?:minutes?|mins?)?|minutes?|mins?|m)\b/);
+ const number=match||t.match(/\b\d+\b/);
+ if(!number||(!match&&!kind&&!op&&!/^\d+$/.test(t)&&!/(?:^|\s)\d+$/.test(t)))return {terms:words(input)};
+ const minutes=match&&/h/.test(match[0])?Number(match[1])*60+Number(match[2]||0):Number(match?match[1]:number[0]);
+ t=t.replace(number[0],' ');
+ if(kind)t=t.replace(kind[0],' ');
+ if(op)t=t.replace(op[0],' ');
+ t=t.replace(/\b(de|en|temps|duree|time|des|pour|approx|minutes?|mins?)\b/g,' ');
+ const part=kind?.[0]||'';
+ const scope=part.startsWith('prep')?'prep':/cuisson|cook/.test(part)?'cook':'';
+ const spec=/^(repos|marinade|au four|mijotage)$/.test(part)?part:'';
+ const mode=op?.[0]||'';
+ function test(d){
+  if((scope&&d.kind!==scope)||(spec&&!plain(d.label).startsWith(spec)))return false;
+  if(['<','moins de'].includes(mode))return d.hi<minutes;
+  if(['>','plus de'].includes(mode))return d.lo>minutes;
+  if(['>=','≥','au moins','minimum','ou plus'].includes(mode))return d.lo>=minutes;
+  if(mode)return d.hi<=minutes;
+  return minutes>=d.lo&&minutes<=(Number.isFinite(d.hi)?d.hi:d.lo);
+ }
+ return {terms:words(t).filter(Boolean),test,minutes};
+}
+let activeQuery;
 function matched(){
- const query=words(q.value);
- const rows=livre.recipes.filter(r=>(!favOnly||favs.has(r.id))&&(!chapter.value||r.chapter===Number(chapter.value))&&(/^\d+$/.test(q.value.trim())?r.id===Number(q.value):query.every(w=>r.index.some(s=>s.includes(w)))));
+ activeQuery=searchTerms(q.value);
+ const {terms,test,id}=activeQuery;
+ const rows=livre.recipes.filter(r=>{
+  if((favOnly&&!favs.has(r.id))||(chapter.value&&r.chapter!==Number(chapter.value)))return false;
+  if(id!==undefined)return id===r.id;
+  if(test&&!r.times.some(test))return false;
+  return terms.every(w=>r.index.some(s=>s.includes(w)));
+ });
  if(sort.value!=='book')rows.sort((a,b)=>a.title.localeCompare(b.title,'fr-CA')*(sort.value==='az'?1:-1));
  else if(q.value.trim()){
- const score=r=>query.reduce((v,w)=>v+r.index.findIndex(t=>t.includes(w)),0);
- rows.sort((a,b)=>score(a)-score(b));
+  const score=r=>terms.reduce((v,w)=>v+r.index.findIndex(t=>t.includes(w)),0)*10+(test?r.times.find(test).kind==='prep'?0:1:0);
+  rows.sort((a,b)=>score(a)-score(b));
  }
  return rows;
 }
+
 function like(r,cls='save'){
  const state=favs.has(r.id),label=state?'Retirer des favoris':'Ajouter aux favoris';
  return `<button class="${cls}" data-like="${r.id}" aria-pressed="${state}" title="${label}" aria-label="${label} · ${r.title}">${icon('heart')}</button>`
 }
 function card(r,i){
- const m=r.meta,prep=m.findIndex(t=>/^Prép/.test(t)),serv=m[0]==='Portions'?m[1]+' portions':m[0]==='Rendement'?m[1]:'';
- const time=prep>=0?'Prép. '+m[prep+1].replace(/^Env\. /,''):m[4]==='Cuisson'?'Cuisson '+m[5]:'';
- return `<div class="card"><a href="#${r.slug}"><span class="photo"><img src="images/${r.image}" alt="" loading="${i<4?'eager':'lazy'}" decoding="async"></span><div class="copy"><span class="eyebrow">${short[r.chapter]}</span><h3>${r.title}</h3><div class="rowmeta">${time?icon('clock')+time:icon('book')+'Nº '+r.id}${serv&&serv.length<22?'<b>·</b><span class="yield">'+icon('people')+' '+serv+'</span>':''}</div></div></a>${like(r)}</div>`
+ const m=r.meta,prep=m.findIndex(t=>/^Prép/.test(t)),serv=m[0]==='Portions'?m[1]+(m[1]==='1'?' portion':' portions'):m[0]==='Rendement'?m[1]:'';
+ const hit=activeQuery.test&&r.times.find(activeQuery.test);
+ const time=hit?hit.label+' '+hit.value:prep>=0?'Prép. '+m[prep+1].replace(/^Env\. /,''):m[4]==='Cuisson'?'Cuisson '+m[5]:'';
+ return `<div class="card"><a href="#${r.slug}"><span class="photo"><img src="images/${r.image}" alt="" loading="${i<4?'eager':'lazy'}" decoding="async"></span><div class="copy"><span class="eyebrow">${short[r.chapter]}</span><h3>${r.title}</h3><div class="rowmeta">${time?icon('clock')+'<span class="time-text">'+time+'</span>':icon('book')+'Nº '+r.id}${serv&&serv.length<22?'<b>·</b><span class="yield">'+icon('people')+' '+serv+'</span>':''}</div></div></a>${like(r)}</div>`
 }
 function favCount(){$('#favcount').textContent=favs.size||''}
 function render(){
  const rows=matched();
  $('#clear').hidden=!q.value;
+ const help=$('#time-help');
+ help.hidden=!activeQuery.test;
+ if(activeQuery.test){
+  const n=activeQuery.minutes;
+  const example=/^\d+$/.test(q.value.trim())&&n>0&&n<=livre.recipes.length;
+  help.innerHTML=example?'Durées en minutes · <button type="button" data-action="byNumber">Voir la fiche nº '+n+'</button>':'Durées indiquées sur les fiches, plages comprises.';
+ }
  $('#label').textContent=favOnly?'Mes favoris':q.value.trim()?'Résultats':chapter.value?short[chapter.value]:'Toutes les recettes';
  $('#count').textContent=rows.length;
  $('#count').setAttribute('aria-label',rows.length+' fiche'+(rows.length>1?'s':''));
@@ -96,6 +160,7 @@ function recipe(r){
  const extra=r.extra?`<img class="snap" src="images/${r.extra}" alt="Souvenir de famille"> `:'';
  return `<div class="intro"><img class="cover" role="button" aria-label="Agrandir la photo" aria-pressed="false" tabindex="0" data-action="zoom" src="images/${r.image}" alt="${r.title}"><div><div class="eyebrow">${short[r.chapter]} · Nº ${r.id}</div><h2 id="dialog-title">${r.title}</h2><p>${r.intro}</p></div></div>
  ${pair?'<div class="meta">'+pair+'</div>':''}
+ ${r.ingredients.length&&r.steps.length?'<div class="jump"><button data-action="jumpIngredients">Ingrédients</button><button data-action="jumpSteps">Préparation</button></div>':''}
  <div class="columns ${r.ingredients.length?'':'single'}">
  ${r.ingredients.length?'<section class="ingredients"><h3>Ingrédients</h3>'+group(r,'ingredients')+extra+'</section>':''}
  <section class="steps">${r.steps.length?'<h3>Préparation</h3>'+group(r,'steps'):''}
@@ -157,6 +222,12 @@ document.addEventListener('click',e=>{
  case 'top':window.scrollTo(0,0);break;
  case 'favorites':reset(!favOnly);gotoList();break;
  case 'random':{const a=livre.recipes.filter(x=>x.steps.length&&x.ingredients.length);navigate('#'+a[Math.floor(Math.random()*a.length)].slug);break}
+ case 'byNumber':q.value='#'+activeQuery.minutes;render();gotoList();break;
+ case 'jumpIngredients':case 'jumpSteps':{
+  const block=modal.querySelector(action==='jumpIngredients'?'.ingredients':'.steps');
+  modal.scrollTop+=block.getBoundingClientRect().top-modal.querySelector('.dialogbar').getBoundingClientRect().bottom-12;
+  break;
+ }
  case 'clear':q.value='';render();q.focus();break;
  case 'grid':case 'list':storage.set('vue',action);setView(action);break;
  case 'close':closePage();break;

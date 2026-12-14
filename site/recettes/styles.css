@@ -30,7 +30,7 @@ nav{gap:clamp(20px,3vw,52px);height:100%;margin-right:2%}
 #favcount{font-size:.86rem;font-weight:bold}
 .hero{position:relative;isolation:isolate;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;}
 h1,h2,h3,p{margin:0}
-h1{font:400 clamp(4rem,5.85vw,6rem)/1.02 var(--serif);letter-spacing:-.055em}
+h1{font:400 clamp(4rem,5.85vw,6rem)/1.02 var(--serif);letter-spacing:.017em}
 h1 span{display:block;position:relative;font:400 1.35em/.82 var(--hand);letter-spacing:0;color:#486441;margin:-.02em auto 0;white-space:nowrap;-webkit-text-stroke:.008em}
 h1 svg{width:.34em;height:.34em;color:#ba8137;position:absolute;right:-.47em;top:.21em;transform:rotate(12deg)}
 #search{width:min(600px,54%);display:flex;align-items:center;gap:14px;background:var(--white);border:1px solid #dbd8c8;box-shadow:0 6px 18px #5638191c,0 2px 4px #5338180b;border-radius:55px;padding:6px 7px 6px 23px;margin-top:clamp(24px,2.35vw,44px)}
@@ -271,3 +271,121 @@ footer span,footer a,footer button{text-shadow:0 1px 4px #fff8ec,0 1px 7px #fff8
 @media(max-width:530px){.pick .ico:first-child{display:none}}
 @media(max-width:980px) and (min-width:741px){.controls{gap:5px}.pick{padding:0 8px;min-width:0}.pick span{max-width:24vw}}
 @media print{body:before,body:after{display:none}body{padding-bottom:0}html{background:white}}
+
+/* Some mobile browsers present desktop-sized viewports in portrait.
+   Let the layout scale with the viewport even then. */
+h1 span{width:max-content}
+.time-help{font-size:.93rem;margin:.85rem auto 0;color:var(--quiet);max-width:92%}
+.time-help button{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.jump{display:none}
+.time-text{min-width:0}
+.rowmeta{flex-wrap:nowrap}
+.rowmeta .yield{flex-shrink:1}
+@media screen and (min-width:681px) and (max-aspect-ratio:2/3){
+ html{font-size:3.88vw}
+}
+@media screen and (max-width:680px),screen and (max-aspect-ratio:2/3){
+ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ .wrap{width:92%}
+ .top{height:auto;flex-wrap:wrap;padding-top:.6rem;gap:0}
+ .brand{font-size:1.25rem;gap:.34rem;letter-spacing:-.024em}
+ .brand img{height:2.4rem;width:1.55rem}
+ .favorites{font-size:.9rem;gap:.35rem;border-radius:2rem;padding:.42rem .72rem;min-height:2.6rem}
+ nav{order:3;width:100%;height:3.1rem;margin:0;gap:0;justify-content:space-around}
+ .navitem{height:100%;font-size:.9rem;gap:.34rem}
+ .navitem.active:after{bottom:.2rem;height:.13rem}
+ .navitem .ico{display:none}
+ .hero{padding:1.5rem 0 .6rem}
+ h1{font-size:clamp(2.35rem,12vw,3.9rem);white-space:nowrap;line-height:1.06}
+ h1 span{margin-top:.035em}
+ #search{width:92%;border-radius:3rem;margin-top:1.35rem;gap:.2rem;padding:.25rem .3rem .25rem 1rem}
+ #search>.ico{display:none}
+ #search button[type=submit]{height:2.8rem;width:2.8rem;border-radius:50%;padding:0;font-size:0;display:grid;place-items:center;gap:0}
+ #search button[type=submit] .ico{display:block;width:1.36rem;height:1.36rem}
+ #q{font-size:1rem;height:2.75rem}
+ #clear{padding:.4rem}
+ .collection{padding:1rem 0 2.5rem;width:88%}
+ .tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem .5rem;margin-bottom:1rem}
+ .heading{gap:.45rem}
+ .heading h2{font-size:1.65rem;line-height:1.08;text-wrap:balance}
+ .number{font-size:.82rem;min-width:1.85rem;padding:.13rem .56rem;border-radius:1rem}
+ .controls{display:contents}
+ .pick,.switch{height:2.75rem;border-radius:.7rem}
+ .pick{grid-row:2;gap:.35rem;min-width:0;padding:0 .7rem;font-size:.9rem;justify-content:space-between}
+ .pick span{max-width:none;min-width:0}
+ .pick .ico:first-child{display:none}
+ .pick .ico:last-of-type{width:1rem;margin-left:0}
+ .tools{grid-template-columns:1.14fr 1fr;position:relative}
+ .heading{grid-column:1/-1;padding-right:5.9rem;min-height:2.75rem}
+ .switch{display:flex;position:absolute;right:0;top:0;padding:.15rem;gap:.1rem}
+ .switch button{height:2.4rem;width:2.55rem;border-radius:.48rem}
+ #results{grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem .75rem}
+ .card{border-radius:.88rem}
+ .photo{aspect-ratio:1.26}
+ .save{top:.4rem;right:.4rem;width:2.35rem;height:2.35rem}
+ .card .copy{min-width:0;padding:.7rem .68rem .8rem}
+ .eyebrow{font-size:.75rem;letter-spacing:.025em;overflow-wrap:anywhere;line-height:1.35}
+ .card h3{font-size:1.22rem;letter-spacing:-.018em;line-height:1.13;margin:.38rem 0 .76rem;overflow-wrap:anywhere;hyphens:auto}
+ #results:not(.list) .rowmeta,.rowmeta{display:flex;gap:.33rem;font-size:.86rem;align-items:flex-start;line-height:1.35}
+ .rowmeta .ico{width:1.08rem;height:1.08rem}
+ #results .card .rowmeta .yield{display:none}
+ .list .card>a{padding-right:2.65rem}
+ .list .photo{width:25%;flex:none}
+ .list .save{right:.38rem}
+ .list .card h3{margin-bottom:.45rem}
+ body:after{left:-8.8%;right:-8.8%;bottom:-1vw}
+ footer{width:90%;font-size:.9rem;gap:1rem}
+ footer span{display:none}
+ .empty{padding:1.5rem 1rem}
+ .empty img{width:9rem}
+ dialog,dialog.letterview{width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;max-width:100%;margin:0;inset:0;border-radius:0;overflow-y:auto;scroll-padding-top:4.5rem}
+ .dialogbar{padding:.45rem .7rem;gap:.3rem;min-height:3.75rem;padding-top:max(.45rem,env(safe-area-inset-top))}
+ .dialogbar button:not(#ret){height:2.75rem;width:2.75rem}
+ #ret{font-size:1rem;gap:.42rem;padding:0 .32rem;min-height:2.75rem}
+ #actions{gap:.25rem}
+ article{padding:1.2rem 5% max(2rem,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+ .intro,.columns{display:block}
+ .cover{display:block;padding:.32rem;aspect-ratio:1.87;transform:none;margin:0 0 1rem}
+ .intro h2{font-size:1.85rem;letter-spacing:-.025em;margin:.42rem 0 .65rem;line-height:1.12;text-wrap:balance}
+ .intro p,.advice p,.notes p,.letter p{font-size:1.12rem;line-height:1.45}
+ .meta{gap:.35rem;margin:1rem 0;padding:.75rem 0}
+ .meta small{font-size:.84rem;line-height:1.3;margin-bottom:.18rem}
+ .meta span{font-size:1.04rem}
+ .meta div{min-width:0}
+ .meta div+div{padding-left:.28rem}
+ .jump{display:flex;gap:.5rem;margin-bottom:.9rem}
+ .jump button{flex:1;border-radius:2rem;background:#e4ecdb;color:#345433;padding:.62rem .3rem;min-height:2.8rem;font-weight:500;font-size:.94rem}
+ article h3{font-size:3.17rem;margin:0 0 .4rem}
+ article h4{margin:1rem 0 .55rem}
+ article label{padding:.65rem 0;font-size:1.06rem;gap:.75rem;line-height:1.5;min-height:2.8rem}
+ article input{width:1.3rem;height:1.3rem;margin:.16rem 0}
+ .steps{margin-top:1.45rem}
+ .steps label{gap:.78rem;padding-bottom:.84rem}
+ .steps b{width:1.88rem;height:1.88rem}
+ .snap{width:65%;display:block;margin:1rem auto;max-height:20rem}
+ .advice{padding:1rem;margin-top:1.35rem}
+ .advice img{display:none}
+ .letter{max-width:none}.letter img{width:4rem}
+ .letter h2{font-size:3.5rem}
+ .letter p{margin-top:1.1rem}
+}
+@media screen and (max-width:365px){
+ .brand{font-size:1.07rem}.favorites{font-size:.84rem;padding:.35rem .48rem}
+ .heading h2{font-size:1.4rem}
+ .pick{font-size:.83rem;padding:0 .42rem}
+ .navitem{font-size:.83rem}
+ .card .copy{padding:.58rem .55rem}
+ .card h3{font-size:1.12rem}
+ #search{padding-left:.7rem}
+}
+@media screen and (max-width:350px){#results{grid-template-columns:1fr}}
+@media screen and (orientation:landscape) and (max-height:530px) and (pointer:coarse){
+ dialog,dialog.letterview{height:100dvh;max-height:100dvh;width:100%;border-radius:0}
+ .dialogbar{padding:.28rem .7rem}
+ .intro{display:grid;grid-template-columns:32% 1fr}
+ .intro h2{font-size:1.65rem}
+ .intro p{font-size:1rem}
+ .columns{display:block}
+ .steps{margin-top:1.25rem}
+}
+
