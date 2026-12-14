@@ -469,11 +469,14 @@ function like(r,cls='save'){
  const state=favs.has(r.id),label=state?'Retirer des favoris':'Ajouter aux favoris';
  return `<button class="${cls}" data-like="${r.id}" aria-pressed="${state}" title="${label}" aria-label="${label} · ${r.title}">${icon('heart')}</button>`
 }
+// The soup photos have a strip from an adjoining picture below row 484.
+// Keep that strip outside every frame, including thumbnails and offline views.
+function frameClass(r){return r.id===12 || r.id===13 ? ' soup-frame' : ''}
 function card(r,i){
  const m=r.meta,prep=m.findIndex(t=>/^Prép/.test(t)),serv=m[0]==='Portions'?m[1]+(m[1]==='1'?' portion':' portions'):m[0]==='Rendement'?m[1]:'';
  const hit=activeQuery.test&&r.times.find(activeQuery.test);
  const time=hit?hit.label+' '+hit.value:prep>=0?'Prép. '+m[prep+1].replace(/^Env\. /,''):m[4]==='Cuisson'?'Cuisson '+m[5]:'';
- return `<div class="card"><a href="#${r.slug}"><span class="photo"><img src="images/${r.image}" alt="" loading="${i<4?'eager':'lazy'}" decoding="async"></span><div class="copy"><span class="eyebrow">${short[r.chapter]}</span><h3>${r.title}</h3><div class="rowmeta">${time?icon('clock')+'<span class="time-text">'+time+'</span>':icon('book')+'Nº '+r.id}${serv&&serv.length<22?'<b>·</b><span class="yield">'+icon('people')+' '+serv+'</span>':''}</div></div></a>${like(r)}</div>`
+ return `<div class="card"><a href="#${r.slug}"><span class="photo${frameClass(r)}"><img src="images/${r.image}" alt="" loading="${i<4?'eager':'lazy'}" decoding="async"></span><div class="copy"><span class="eyebrow">${short[r.chapter]}</span><h3>${r.title}</h3><div class="rowmeta">${time?icon('clock')+'<span class="time-text">'+time+'</span>':icon('book')+'Nº '+r.id}${serv&&serv.length<22?'<b>·</b><span class="yield">'+icon('people')+' '+serv+'</span>':''}</div></div></a>${like(r)}</div>`
 }
 function favCount(){$('#favcount').textContent=favs.size||''}
 function render(){
@@ -550,7 +553,9 @@ function memoryPhoto(r){
  ${family?'<span class="caption">Les poutines râpées en famille</span>':''}</button>`;
 }
 function expandPhoto(button){
- const source=button.querySelector('img'),img=viewer.querySelector('img');
+ const source=button.matches('img')?button:button.querySelector('img'),img=viewer.querySelector('img');
+ img.classList.toggle('soup-frame',source.classList.contains('soup-frame'));
+ img.style.setProperty('--ratio',source.style.getPropertyValue('--ratio') || source.naturalWidth/source.naturalHeight);
  img.src=source.currentSrc||source.src;
  img.alt=source.alt;
  viewer.setAttribute('aria-label',source.alt);
@@ -560,10 +565,16 @@ viewer.addEventListener('click',()=>viewer.close());
 viewer.addEventListener('close',()=>viewer.querySelector('img').removeAttribute('src'));
 
 
+// Use the decoded dimensions even when a photo is replaced or loaded offline.
+modal.addEventListener('load',event=>{
+ const img=event.target;
+ if(img.matches('img.cover') && img.naturalHeight)
+  img.style.setProperty('--ratio',img.classList.contains('soup-frame')?764/480:img.naturalWidth/img.naturalHeight);
+},true);
 function recipe(r){
  const pair=r.meta.map((m,i,a)=>i%2?'':`<div><small>${m}</small><span>${a[i+1]}</span></div>`).join('');
  const extra=r.extra?memoryPhoto(r):'';
- return `<div class="intro"><img class="cover" role="button" aria-label="Agrandir la photo" aria-pressed="false" tabindex="0" data-action="zoom" src="images/${r.image}" alt="${r.title}"><div><div class="eyebrow">${short[r.chapter]} · Nº ${r.id}</div><h2 id="dialog-title">${r.title}</h2><p>${r.intro}</p></div></div>
+ return `<div class="intro"><img class="cover${frameClass(r)}" role="button" aria-label="Agrandir la photo" aria-pressed="false" tabindex="0" data-action="zoom" src="images/${r.image}" alt="${r.title}"><div><div class="eyebrow">${short[r.chapter]} · Nº ${r.id}</div><h2 id="dialog-title">${r.title}</h2><p>${r.intro}</p></div></div>
  ${pair?'<div class="meta">'+pair+'</div>':''}
  ${r.ingredients.length&&r.steps.length?'<div class="jump"><button data-action="jumpIngredients">Ingrédients</button><button data-action="jumpSteps">Préparation</button></div>':''}
  ${r.ingredients.length?'<div class="cartToggle"><button data-action="ingredientAdd"></button><button data-action="openMarket">Voir la liste</button></div>':''}
@@ -646,7 +657,9 @@ document.addEventListener('click',e=>{
  case 'grid':case 'list':storage.set('vue',action);setView(action);break;
  case 'close':closePage();break;
  case 'print':window.print();break;
- case 'zoom':{const big=target.classList.toggle('large');target.setAttribute('aria-pressed',big);target.setAttribute('aria-label',big?'Réduire la photo':'Agrandir la photo');break}
+ case 'zoom':{
+  if(getComputedStyle(target.parentElement).display==='block'){expandPhoto(target);break}
+  const big=target.classList.toggle('large');target.setAttribute('aria-pressed',big);target.setAttribute('aria-label',big?'Réduire la photo':'Agrandir la photo');break}
  }
 });
 // One batch per recipe. Preserve the printed line for every merged amount.
@@ -1239,7 +1252,7 @@ function pickerResults(){
  const query=searchTerms($('#shopQuery').value);
  const rows=lookup(query,marketRecipes.filter(r=>pickFavourites==='fav'?favs.has(r.id):pickFavourites==='chosen'?selected.has(r.id):true));
  $('#shopHint').textContent=query.correction?'Résultats proches de « '+query.correction+' »':'';
- $('#options').innerHTML=rows.map(r=>`<label class="shopOption"><input type="checkbox" data-choose="${r.id}" ${selected.has(r.id)?'checked':''}><img loading="lazy" alt="" src="images/${r.image}"><span>${r.title}<small>${short[r.chapter]} · Nº ${r.id}</small></span></label>`).join('')||'<p class="noChoice">'+(pickFavourites==='chosen'&&!selected.size?'Choisissez une recette dans « Toutes ».':pickFavourites==='fav'&&!favs.size?'Aucune recette dans vos favoris.':'Aucune recette trouvée.')+'</p>';
+ $('#options').innerHTML=rows.map(r=>`<label class="shopOption"><input type="checkbox" data-choose="${r.id}" ${selected.has(r.id)?'checked':''}><span class="shop-thumb${frameClass(r)}"><img loading="lazy" alt="" src="images/${r.image}"></span><span>${r.title}<small>${short[r.chapter]} · Nº ${r.id}</small></span></label>`).join('')||'<p class="noChoice">'+(pickFavourites==='chosen'&&!selected.size?'Choisissez une recette dans « Toutes ».':pickFavourites==='fav'&&!favs.size?'Aucune recette dans vos favoris.':'Aucune recette trouvée.')+'</p>';
 }
 function setProgress(){
  const n=groceryRows.filter(i=>bought.has(i.token)).length;
