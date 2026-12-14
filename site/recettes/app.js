@@ -1382,12 +1382,75 @@ new MutationObserver(wind).observe(modal,{attributes:true,attributeFilter:['open
 updateBasket();render();openPage();
 
 
-// Hysteresis keeps the bar steady during very small scroll reversals.
+// Lay out only the two endpoints. Move the controls between them with
+// fractional transforms so the browser never rounds a new font size per frame.
 const cookbookBar=document.querySelector('body>header');
-function syncCookbookBar(){
- const y=window.scrollY;
- if(y>56) cookbookBar.classList.add('compact');
- else if(y<=12) cookbookBar.classList.remove('compact');
+const menuParts=[...cookbookBar.querySelectorAll('.brand,.navitem,#fav,#basket')];
+const phoneMenu=matchMedia('(max-width:680px),(max-aspect-ratio:2/3)');
+let menuMoves=[];
+function syncCookbookBar(event){
+ const was=cookbookBar.classList.contains('compact');
+ const small=scrollY>(phoneMenu.matches?24:56) || (was && scrollY>10);
+ if(was===small)return;
+ const animate=event?.type==='scroll' && !quietMotion.matches && !!cookbookBar.animate;
+ const phone=phoneMenu.matches;
+ const parts=phone?[...menuParts,cookbookBar.querySelector('#basket .ico'),cookbookBar.querySelector('.basket-face')]:menuParts;
+ const measure=el=>el.getBoundingClientRect();
+ const underline=el=>el.offsetHeight/2-parseFloat(getComputedStyle(el,'::after').bottom);
+ const current=cookbookBar.querySelector('.navitem.active');
+ const mark=animate&&current?underline(current):0;
+ const from=animate?parts.map(measure):[];
+ menuMoves.forEach(move=>move.cancel());
+ menuMoves=[];
+ cookbookBar.classList.toggle('compact',small);
+ if(!animate)return;
+ const to=parts.map(measure);
+ const style=getComputedStyle(cookbookBar);
+ const timing={duration:parseFloat(style.getPropertyValue('--bar-time')),easing:style.getPropertyValue('--bar-curve').trim()};
+ const motion=(el,frames)=>menuMoves.push(el.animate(frames,timing));
+ const basket=parts.indexOf(document.getElementById('basket'));
+ // Keep the underline with the baseline even as the hit area changes height.
+ if(current && window.KeyframeEffect && 'pseudoElement' in KeyframeEffect.prototype){
+  const i=parts.indexOf(current);
+  const delta=mark*(phone?1:to[i].width/from[i].width)-underline(current);
+  if(Number.isFinite(delta))menuMoves.push(current.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],{...timing,pseudoElement:'::after'}));
+ }
+ parts.forEach((el,i)=>{
+  const a=from[i],b=to[i];
+  if(!a.width || !b.width)return;
+  let x=a.left-b.left+(a.width-b.width)/2;
+  const y=a.top-b.top+(a.height-b.height)/2;
+  let scale=a.width/b.width;
+  if(phone&&el.classList.contains('navitem')){
+   // Pull the labels together below the other controls, then lift them.
+   const lift=small?'cubic-bezier(.44,0,.36,1)':'cubic-bezier(.2,.4,.24,1)';
+   motion(el,[{transform:'translateX('+x+'px)'},{transform:'none'}]);
+   menuMoves.push(el.animate([{translate:'0 '+y+'px'},{translate:'0 0'}],{...timing,easing:lift}));
+   return
+  }
+  if(phone&&i===basket){
+   // The pill contracts toward the right; the cart glides independently.
+   x=a.right-b.right;
+   motion(el,[{transform:'translate('+x+'px,'+y+'px)'},{transform:'none'}]);
+   return
+  }
+  if(phone&&el.classList.contains('basket-face')){
+   return motion(el,[{right:from[basket].right-a.right+'px',width:a.width+'px',height:a.height+'px'},{right:to[basket].right-b.right+'px',width:b.width+'px',height:b.height+'px'}]);
+  }
+  if(phone&&el.classList.contains('cart')){
+   x-=from[basket].right-to[basket].right;
+   return motion(el,[{transform:'translateX('+x+'px) scale('+scale+')'},{transform:'none'}]);
+  }
+  // Let the button outline change height without stretching its text.
+  const sy=!phone&&innerWidth<=1160&&el.closest('.quick')?a.height/b.height:scale;
+  const start={transform:'translate('+x+'px,'+y+'px) scale('+scale+','+sy+')'};
+  const finish={transform:'none'};
+  if(!phone&&innerWidth>1160&&el.closest('.quick')){
+   start.height=a.height/scale+'px';
+   finish.height=b.height+'px';
+  }
+  motion(el,[start,finish]);
+ });
 }
 window.addEventListener('scroll',syncCookbookBar,{passive:true});
 window.addEventListener('pageshow',syncCookbookBar);

@@ -9,9 +9,9 @@
 <link rel="icon" href="./images/art4.png">
 <link rel="preload" href="./allison.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="./images/acadie.png" as="image">
-<link rel="stylesheet" href="./styles.css?v=20261214l">
+<link rel="stylesheet" href="./styles.css?v=20261214m">
 <script defer src="./livre.js?v=20261214d"></script>
-<script defer src="./app.js?v=20261214j"></script>
+<script defer src="./app.js?v=20261214m"></script>
 </head>
 <body>
 <div class="coastal-mark" aria-hidden="true"><svg viewBox="0 0 2172 724" xmlns="http://www.w3.org/2000/svg">
@@ -39,7 +39,7 @@
 <button class="navitem" data-action="random" title="Au hasard" aria-label="Au hasard"><i data-icon="shuffle"></i><span>Au hasard</span></button>
 </nav>
 <div class="quick"><button aria-label="Mes favoris" title="Mes favoris" class="favorites" id="fav" data-action="favorites" aria-pressed="false"><i data-icon="heart"></i><span class="favLabel">Mes favoris</span><span id="favcount"></span></button>
-<button id="basket" data-action="openMarket" title="Liste d’épicerie"><i data-icon="cart"></i><span class="basketLabel">Épicerie</span><span id="basketCount"></span></button></div>
+<button id="basket" data-action="openMarket" title="Liste d’épicerie"><span class="basket-face" aria-hidden="true"></span><i data-icon="cart"></i><span class="basketLabel">Épicerie</span><span id="basketCount"></span></button></div>
 </div></header>
 <main>
 <section class="hero" aria-label="Le livre de recettes">
@@ -59,6 +59,6 @@
 </section>
 </main>
 <footer><button data-action="top">Haut de page</button><span>Des recettes et des souvenirs</span><a href="#maman">Un mot de maman</a></footer>
-<dialog id="modal" aria-labelledby="dialog-title"><div class="dialogbar"><button id="ret" data-action="close" aria-label="Les recettes" title="Les recettes"><i data-icon="book"></i><span>Les recettes</span></button><button id="again" data-action="random" title="Choisir une autre recette au hasard" title="Au hasard" aria-label="Au hasard"><i data-icon="shuffle"></i><span>Au hasard</span></button><span id="announcement" aria-live="polite" class="sr-name"></span><div id="actions"></div><button data-action="close" aria-label="Fermer" class="close" autofocus><i data-icon="x"></i></button></div><article id="detail"></article></dialog>
+<dialog id="modal" aria-labelledby="dialog-title"><div class="dialogbar"><div class="recipe-sky" aria-hidden="true"><div class="menu-paper"></div></div><button id="ret" data-action="close" aria-label="Les recettes" title="Les recettes"><i data-icon="book"></i><span>Les recettes</span></button><button id="again" data-action="random" title="Choisir une autre recette au hasard" aria-label="Au hasard"><i data-icon="shuffle"></i><span>Au hasard</span></button><span id="announcement" aria-live="polite" class="sr-name"></span><div id="actions"></div><button data-action="close" aria-label="Fermer" class="close" autofocus><i data-icon="x"></i></button></div><article id="detail"></article></dialog>
 <dialog id="photoViewer" aria-label="Photo"><button type="button" aria-label="Fermer la photo" autofocus><i data-icon="x"></i></button><img alt=""></dialog>
 </body></html>
