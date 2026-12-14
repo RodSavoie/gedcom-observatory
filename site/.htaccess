@@ -1,3 +1,6 @@
+# Keep old cookbook bookmarks working on Pauline's domain.
+RedirectMatch 301 ^/recettes(/(index[.]html)?)?$ https://lesrecettesapauline.com/
+
 # Family Observatory: make every update show up right away.
 #
 # "private" switches off SiteGround's server-side page cache (Dynamic Cache) for this site, as
