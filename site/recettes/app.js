@@ -520,21 +520,64 @@ function group(r,k){
  return `<label><input type="checkbox" data-task="${id}" ${checks.has(id)?'checked':''}>${k==='steps'?'<b>'+n+'</b>':''}<span>${item}</span></label>`
  }).join('');
 }
+// Draw without replacement until the whole collection has been explored.
+const shuffleChoices=livre.recipes.filter(r=>r.steps.length&&r.ingredients.length);
+const seenRecipes=new Set();
+function anotherRecipe(){
+ const inRecipe=modal.open;
+ let choices=shuffleChoices.filter(r=>!seenRecipes.has(r.id)&&r.id!==current);
+ if(!choices.length){
+  seenRecipes.clear();
+  choices=shuffleChoices.filter(r=>r.id!==current);
+ }
+ if(!choices.length)return;
+ if(current)seenRecipes.add(current);
+ const next=choices[Math.floor(Math.random()*choices.length)];
+ seenRecipes.add(next.id);
+ navigate('#'+next.slug);
+ if(inRecipe){
+  $('#again').focus({preventScroll:true});
+  $('#announcement').textContent=next.title;
+ }
+}
+const viewer=$('#photoViewer');
+function memoryPhoto(r){
+ const family=r.id===5;
+ const alt=family?'Préparation des poutines râpées en famille':r.id===2?'Les boulettes de pâte dans le fricot au poulet':'La garniture du pâté à la viande';
+ return `<button type="button" class="memory-photo ${family?'family':r.id===4?'pie':'fricot'}" data-action="memory" aria-haspopup="dialog" aria-label="Agrandir la photo · ${alt}">
+ <img class="snap" src="images/${r.extra}" alt="${alt}">
+ <span class="enlarge" aria-hidden="true"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M10 7v6M7 10h6"/></svg></span>
+ ${family?'<span class="caption">Les poutines râpées en famille</span>':''}</button>`;
+}
+function expandPhoto(button){
+ const source=button.querySelector('img'),img=viewer.querySelector('img');
+ img.src=source.currentSrc||source.src;
+ img.alt=source.alt;
+ viewer.setAttribute('aria-label',source.alt);
+ viewer.showModal();
+}
+viewer.addEventListener('click',()=>viewer.close());
+viewer.addEventListener('close',()=>viewer.querySelector('img').removeAttribute('src'));
+
+
 function recipe(r){
  const pair=r.meta.map((m,i,a)=>i%2?'':`<div><small>${m}</small><span>${a[i+1]}</span></div>`).join('');
- const extra=r.extra?`<img class="snap" src="images/${r.extra}" alt="Souvenir de famille"> `:'';
+ const extra=r.extra?memoryPhoto(r):'';
  return `<div class="intro"><img class="cover" role="button" aria-label="Agrandir la photo" aria-pressed="false" tabindex="0" data-action="zoom" src="images/${r.image}" alt="${r.title}"><div><div class="eyebrow">${short[r.chapter]} · Nº ${r.id}</div><h2 id="dialog-title">${r.title}</h2><p>${r.intro}</p></div></div>
  ${pair?'<div class="meta">'+pair+'</div>':''}
  ${r.ingredients.length&&r.steps.length?'<div class="jump"><button data-action="jumpIngredients">Ingrédients</button><button data-action="jumpSteps">Préparation</button></div>':''}
  ${r.ingredients.length?'<div class="cartToggle"><button data-action="ingredientAdd"></button><button data-action="openMarket">Voir la liste</button></div>':''}
  <div class="columns ${r.ingredients.length?'':'single'}">
- ${r.ingredients.length?'<section class="ingredients"><h3>Ingrédients</h3>'+group(r,'ingredients')+extra+'</section>':''}
+ ${r.ingredients.length?'<section class="ingredients"><h3>Ingrédients</h3>'+group(r,'ingredients')+(r.id===4?extra:'')+'</section>':''}
  <section class="steps">${r.steps.length?'<h3>Préparation</h3>'+group(r,'steps'):''}
- ${r.notes.length?'<div class="notes">'+(r.steps.length?'':'<h3>Notre menu</h3>')+group(r,'notes')+'</div>':''}</section></div>
+ ${r.notes.length?'<div class="notes">'+(r.steps.length?'':'<h3>Notre menu</h3>')+group(r,'notes')+'</div>':''}${r.id===2?extra:''}</section></div>
+ ${r.id===5?extra:''}
  <aside class="advice"><img src="images/art${art[r.chapter]}.png" alt=""><div><h3>${r.tipTitle||'Petit conseil'}</h3><p>${r.tip}</p></div></aside>
  ${related[r.id]?'<h4 class="related">À retrouver dans le livre</h4><div class="more">'+related[r.id].map(n=>'<a href="#'+livre.recipes[n-1].slug+'">'+livre.recipes[n-1].title+'</a>').join('')+'</div>':''}`;
 }
 function openPage(){
+ if(viewer.open)viewer.close();
+ $('#announcement').textContent='';
  const hash=location.hash.slice(1),r=livre.recipes.find(x=>x.slug===hash),letter=hash==='maman';
  if(hash==='epicerie'){showMarket();return}
  modal.classList.remove('market');
@@ -591,7 +634,8 @@ document.addEventListener('click',e=>{
  case 'top':toTop();break;
  default:marketAction(action,target);break;
  case 'favorites':reset(!favOnly);gotoList();break;
- case 'random':{const a=livre.recipes.filter(x=>x.steps.length&&x.ingredients.length);navigate('#'+a[Math.floor(Math.random()*a.length)].slug);break}
+ case 'random':anotherRecipe();break;
+ case 'memory':expandPhoto(target);break;
  case 'byNumber':q.value='#'+activeQuery.minutes;render();gotoList();break;
  case 'jumpIngredients':case 'jumpSteps':{
   const block=modal.querySelector(action==='jumpIngredients'?'.ingredients':'.steps');

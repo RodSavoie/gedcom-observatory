@@ -238,7 +238,7 @@ const livre={
    ],
    "notes": [],
    "tip": "Découper les carrés d’étamine et les longueurs de ficelle avant de se mouiller les mains. On pourra envelopper chaque poutine dès qu’elle sera façonnée.",
-   "extra": "5b.png"
+   "extra": "5b.jpg"
   },
   {
    "id": 6,
