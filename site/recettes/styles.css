@@ -9,7 +9,7 @@ button,select,a{cursor:pointer}
 button,a{text-decoration:none}
 button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;padding:0;background:none}
 button,a,.pick{transition:background .18s,color .18s,box-shadow .18s}
-:focus-visible,.pick:focus-within{outline:3px solid #b07929;outline-offset:4px}
+:focus-visible,.pick:focus-within{outline:2px solid var(--green);outline-offset:3px}
 .skip{position:absolute;z-index:9;left:8px;top:-90px;padding:10px;background:white}
 .skip:focus{top:10px}
 .wrap{width:min(88.5%,1320px);margin:auto}
@@ -23,7 +23,7 @@ nav{gap:clamp(20px,3vw,52px);height:100%;margin-right:2%}
 .navitem,.favorites{font-size:1rem;font-weight:500;white-space:nowrap}
 .navitem{height:100%;position:relative;gap:9px}
 .navitem.active:after{position:absolute;bottom:13px;left:0;right:0;height:2px;background:var(--leaf);content:""}
-.navitem:hover,.brand:hover,footer a:hover{color:#897038}
+footer a:hover{color:#897038}
 .favorites{border:1px solid #aab7a3;padding:9px 19px;border-radius:40px}
 .favorites:hover,.favorites[aria-pressed=true]{background:#e8eddf}
 #favcount:empty{display:none}
@@ -691,12 +691,12 @@ html{background:radial-gradient(ellipse 45% 40% at 8% 0%,#a9c2ce47,transparent),
  header::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:rgb(0 0 0 / .05);transition:background-color var(--bar-time)}
  header.compact{border-color:rgb(32 38 27 / .21);backdrop-filter:blur(22px) contrast(.24) brightness(1.58) saturate(1.12);-webkit-backdrop-filter:blur(22px) contrast(.24) brightness(1.58) saturate(1.12);box-shadow:0 2px 10px #30261510}
  header.compact::before{background:rgb(0 0 0 / .13)}
- header.compact :is(.brand,.navitem,#fav){color:#112b1d}
+ header.compact :is(.brand,.navitem),header.compact #fav{color:#112b1d}
  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   header.compact{background:linear-gradient(105deg,#eff1e4da,#fff7e4dc,#f1ebddda)}
  }
  header .top{height:calc(var(--top-full) - 1px);min-height:0;transition:height var(--bar-time) ease,padding-top var(--bar-time)}
- header .brand,header .brand img,header .navitem,header .quick button,header .navitem.active::after{transition:font-size var(--bar-time),padding var(--bar-time),height var(--bar-time),width var(--bar-time),bottom var(--bar-time),background-color 160ms}
+ header .brand,header .brand img,header .navitem,header .quick button,header .navitem.active::after{transition:font-size var(--bar-time),padding var(--bar-time),height var(--bar-time),width var(--bar-time),bottom var(--bar-time),background-color 160ms,color 160ms,border-color 160ms}
  header .favorites{border-color:#4055406b}
  header.compact .top{height:calc(var(--top-small) - 1px);flex-wrap:nowrap;padding:0;gap:.7rem}
  header.compact .brand{font-size:1.19rem;gap:.36rem;letter-spacing:-.03em}
@@ -704,7 +704,7 @@ html{background:radial-gradient(ellipse 45% 40% at 8% 0%,#a9c2ce47,transparent),
  header.compact nav{order:0;height:100%;width:auto;gap:clamp(1.2rem,2.3vw,2.45rem)}
  header.compact .navitem{font-size:.84rem;gap:.4rem;font-weight:550}
  header.compact .navitem.active::after{bottom:0}
- header.compact .navitem:hover,header.compact .brand:hover{color:#172d1e}
+ 
  header.compact .quick{gap:.55rem}
  header.compact :is(#basket,#fav){font-size:.83rem;min-height:0;padding:.3rem .83rem;gap:.4rem;line-height:1.35;height:1.9rem}
  header.compact #fav{border-color:#36533e88}
@@ -760,3 +760,48 @@ html{background:radial-gradient(ellipse 45% 40% at 8% 0%,#a9c2ce47,transparent),
 }
 @media screen and (prefers-reduced-motion:reduce){header::before,header .navitem.active::after{transition:none}}
 
+
+/* Rounded navigation highlights keep the original button sizes and hit areas. */
+@media screen{
+ .card>a{border-radius:inherit}
+ header :is(.navitem,.brand){isolation:isolate;position:relative;border-radius:7px}
+ header :is(.navitem,.brand)::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;
+  inset:50% -.62rem auto;transform:translateY(-50%);
+  height:min(2.65rem,calc(100% - 8px));border-radius:7px;
+  background:#294b35;opacity:0;transition:opacity 160ms ease;
+ }
+ header .brand::before{height:100%}
+ header.compact :is(.navitem,.brand)::before{height:min(1.9rem,calc(100% - 5px));inset-inline:-.46rem}
+ header.compact .brand::before{height:100%}
+ header :is(.navitem,.brand):focus-visible{outline:none}
+ html:not(.pointer-input) header :is(.navitem,.brand):focus-visible::before{
+  opacity:1;background:transparent;outline:2px solid var(--green);outline-offset:-1px
+ }
+ html:not(.pointer-input) header .navitem.active:focus-visible::after{opacity:0}
+ header .quick button:focus-visible{outline-offset:1px}
+ .pointer-input :is(a,button):focus-visible,.pointer-input .pick:focus-within{outline:none}
+}
+@media screen and (hover:hover) and (pointer:fine){
+ body>header :is(.navitem,.brand):hover,body>header.compact :is(.navitem,.brand):hover{color:#fffdf4}
+ header :is(.navitem,.brand):hover::before,
+ html:not(.pointer-input) header :is(.navitem,.brand):focus-visible:hover::before{opacity:1;background:#294b35}
+ header .navitem.active:hover::after{opacity:0}
+ header .brand:hover img{filter:brightness(0) invert(.95)}
+ body>header .quick #fav:hover{background:#294b35;color:#fffdf4;border-color:#294b35}
+ body>header .quick #basket:hover{background:#163422;box-shadow:0 2px 6px #142d2030}
+}
+@media screen and (max-width:680px),screen and (max-aspect-ratio:2/3){
+ header :is(.navitem,.brand)::before{inset-inline:-.24rem}
+ header.compact .navitem::before{inset-inline:2px;height:calc(var(--tap) - 4px)}
+ header.compact .brand::before{inset-inline:-.18rem;height:1.9rem}
+}
+@media screen and (hover:hover) and (pointer:fine) and (max-width:680px),screen and (hover:hover) and (pointer:fine) and (max-aspect-ratio:2/3){
+ body>header.compact .quick #fav:hover{border-radius:7px}
+ body>header.compact .quick #fav[aria-pressed=true]:hover svg{fill:currentColor}
+ body>header.compact .quick #basket:hover{background:transparent;box-shadow:none}
+ body>header.compact .quick #basket:hover::before{background:#163422}
+}
+@media (prefers-reduced-motion:reduce){
+ header :is(.navitem,.brand)::before{transition:none}
+}

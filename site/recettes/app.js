@@ -1379,3 +1379,13 @@ function syncCookbookBar(){
 window.addEventListener('scroll',syncCookbookBar,{passive:true});
 window.addEventListener('pageshow',syncCookbookBar);
 syncCookbookBar();
+
+// Escape closes a dialog without turning a pointer click into keyboard navigation.
+// Preserve the browser's focus restoration so Tab continues from the same control.
+document.addEventListener('pointerdown',()=>{
+ document.documentElement.classList.add('pointer-input');
+},{capture:true,passive:true});
+document.addEventListener('keydown',event=>{
+ if(!['Escape','Shift','Control','Alt','Meta'].includes(event.key))
+  document.documentElement.classList.remove('pointer-input');
+},true);
