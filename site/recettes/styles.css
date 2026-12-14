@@ -692,8 +692,18 @@ html{background:radial-gradient(ellipse 45% 40% at 8% 0%,#a9c2ce47,transparent),
  /* Leave the menu itself crisp as the sage wash fades into the sky. */
  body>header{position:fixed;inset:0 0 auto;z-index:8;background:transparent;isolation:isolate;border-color:transparent}
  header::before,header::after{content:"";position:absolute;inset:0;pointer-events:none}
- header::before{z-index:-1;background:linear-gradient(to bottom,rgba(50,80,59,.62),rgba(64,93,69,.33) 34%,rgba(74,102,78,.13) 68%,transparent 100%)}
- header::after{z-index:-2;opacity:0;transition:opacity var(--bar-time);mask-image:linear-gradient(#000 0%,#000 72%,transparent 100%);-webkit-mask-image:linear-gradient(#000 0%,#000 72%,transparent 100%)}
+ /* The sky wash can extend below the full header without intercepting clicks.
+    In the floating bar both the colour and the softened backdrop reach zero. */
+ header::before{
+  z-index:-1;bottom:-45%;transition:bottom var(--bar-time) ease;
+  background:linear-gradient(to bottom,rgba(53,83,62,.34),rgba(64,93,69,.21) 30%,rgba(74,102,78,.09) 59%,rgba(77,107,81,.025) 82%,transparent 100%)
+ }
+ header.compact::before{bottom:1px}
+ header::after{
+  --backdrop-fade:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.99) 33%,rgba(0,0,0,.95) 52%,rgba(0,0,0,.81) 64%,rgba(0,0,0,.4) 77%,rgba(0,0,0,.1) 88%,transparent 97%);
+  z-index:-2;opacity:0;transition:opacity var(--bar-time);
+  -webkit-mask-image:var(--backdrop-fade);mask-image:var(--backdrop-fade)
+ }
  header.compact::after{opacity:1;backdrop-filter:blur(22px) contrast(.24) brightness(1.58) saturate(1.12);-webkit-backdrop-filter:blur(22px) contrast(.24) brightness(1.58) saturate(1.12)}
  header.compact :is(.brand,.navitem),header.compact #fav{color:#112b1d}
  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
