@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-16",
+  "original": "46da8bb6f2ecf9801112100d13f91bd77168bbe8cc02d76fde1681ec3ef811c4",
+  "proposal": "c2d1dd1028d4762cb43d0dfc6a7262486bcc6d1703055389aed9f3f9939040e5",
+  "checks": {
+    "bio": [
+      "Checked",
+      "Compared the existing estimate of birth and precise death date with the census and shipwreck accounts."
+    ],
+    "family": [
+      "Checked",
+      "Checked his parents Louis Beaulieu and Marguerite Oudy. Jacques was the youngest of seven children listed with them in 1752."
+    ],
+    "dgfa": [
+      "No match",
+      "No direct DGFA link in the local index. White’s unpublished work is cited by the project’s ship reconstruction."
+    ],
+    "bms": [
+      "Partial",
+      "No baptism was identified for Jacques. The burial of his mother on C-2970, image 323, confirms a family event in May 1757."
+    ],
+    "fsp": [
+      "Searched",
+      "La Roque’s 1752 census lists Jasques on line 1429 in household 238. The reconstructed Violet list identifies him at entry 4 and his father at 6. Of 30 ship pages searched, only the Violet matches this ID."
+    ],
+    "landry": [
+      "Checked",
+      "Signed-in record I61764 matches both parents. Born about 1751. No birthplace is given. Landry gives 12 December 1758 aboard the Violet. The project reconstruction draws on this same database."
+    ],
+    "images": [
+      "Checked",
+      "C-4582 image 493, p. 488, first Saint-Pierre-du-Nord household. Louis Beaulieu, 54, and Marguerite Oudy, 34, had three boys and four girls, including Jasques, one, and Helenne, seven. Image 494, p. 489, places the 1736 grant on the north bank and mentions wheat and peas."
+    ],
+    "dates": [
+      "Unresolved",
+      "The original biography and memorial give 13 December 1758. Lockerby gives 12 December for the loss of the Violet. The draft retains month and year."
+    ],
+    "links": [
+      "Checked",
+      "Checked both parent IDs and the categories for Île Saint-Jean, deportation, loss at sea and the Violet."
+    ],
+    "sources": [
+      "Checked",
+      "Six references. Compared the French census copy, translation, project entries and signed-in Landry record. The Violet list is reconstructed. No surviving passenger roll was identified."
+    ]
+  }
+}
