@@ -81,6 +81,42 @@ jobs:
             -e "ssh -p 18765 -i $HOME/.ssh/siteground -o IdentitiesOnly=yes" \
             site/ "$SG_USER@$HOST:${DEST%/}/"
 
+      - name: Remove only the superseded NeedsFormatting side files
+        env:
+          HOST: ${{ secrets.SITEGROUND_HOST }}
+          SG_USER: ${{ secrets.SITEGROUND_USER }}
+          DEST: ${{ secrets.SITEGROUND_PATH }}
+        run: |
+          printf -v folder '%q' "${DEST%/}/files/NeedsFormatting"
+          ssh -p 18765 -i ~/.ssh/siteground -o IdentitiesOnly=yes "$SG_USER@$HOST" \
+            "test ! -L $folder && cd $folder && sh -se" <<'CLEANUP'
+          set -eu
+          test -f index.html
+          grep -Fq 'Acadia · Formatting review' index.html
+          for dir in proposals Pilot-2026-12-16 Pilot-2026-12-16-SiteGround; do
+            test ! -L "$dir"
+          done
+          rm -f FSP-review-2026-12-16.md Pilot-2026-12-16-SiteGround.zip snapshot.json sources.json
+          for id in 26618036 26618157 28727762 48042348 8977332; do
+            for suffix in md research.json sha256 txt; do
+              rm -f "proposals/$id.$suffix"
+            done
+          done
+          for dir in Pilot-2026-12-16 Pilot-2026-12-16-SiteGround; do
+            for name in Hélène_Beaulieu-943 Jacques_Beaulieu-946 Jean_Gautrot-33 Jean_Lamoureux-1382 Étienne_Poitevin-91; do
+              rm -f "$dir/$name.txt"
+            done
+          done
+          for dir in proposals Pilot-2026-12-16 Pilot-2026-12-16-SiteGround; do
+            if test -d "$dir"; then rmdir "$dir"; fi
+          done
+          for file in FSP-review-2026-12-16.md Pilot-2026-12-16-SiteGround.zip snapshot.json sources.json; do
+            test ! -e "$file"
+          done
+          rm -f Co-leader-walkthrough.txt
+          test -f index.html
+          CLEANUP
+
       - name: Reminder
         run: |
           echo "Done. If the live site still shows the old version, flush the cache in"
