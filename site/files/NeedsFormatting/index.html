@@ -45,6 +45,14 @@ pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere
 .reference{max-width:900px;margin:24px auto;padding:clamp(16px,4vw,40px);line-height:1.65}
 .reference pre{font:17px/1.65 Georgia,serif;overflow-wrap:anywhere;tab-size:4}
 .reference h2{margin-top:1em;font-size:23px}
+.walkthrough{max-width:790px;font-size:16px}
+.walkthrough ol{padding-left:1.5em;margin:0}
+.walkthrough li{padding-left:.35em;margin-bottom:1em}
+.walkthrough li::marker{color:var(--teal);font-weight:700}
+.walkthrough p{margin:.55em 0}
+.walkthrough .feedback{background:#eff7f4;padding:1em 1.25em;border-radius:8px}
+.walkthrough .feedback h2{margin:0}
+.walkthrough .feedback p:last-child{margin-bottom:0}
 .reference .row{padding-top:14px;border-top:1px solid var(--line)}
 @media print{.reference{margin:0;padding:0;border:0;overflow:visible}.reference .row,header a{display:none}}
 @container(max-width:560px){
@@ -66,7 +74,8 @@ blockquote[lang=en] .lang-label{color:#865b21}
 @media print{.record-lang,.record-hint{display:none!important}}
 </style>
 <header><div><h1>Acadia · Formatting review</h1><small id="stamp"></small></div>
-<div class="row"><a href="../AcadianBiographies.html" target="_blank" rel="noopener">Four examples</a>
+<div class="row"><a href="index.html?review=1" target="_blank" rel="noopener">How to review</a>
+<a href="../AcadianBiographies.html" target="_blank" rel="noopener">Four examples</a>
 <a href="index.html?guide=1" target="_blank" rel="noopener">Drafting guide</a></div></header>
 <nav>
 <button id="prepared" aria-pressed="false">With proposals</button>
@@ -229,16 +238,37 @@ window.onhashchange=()=>{if(location.hash.slice(1)!==selected){selected=location
 $('prepared').onclick=()=>{onlyDrafts=!onlyDrafts;tab=onlyDrafts?'draft':'original';render();$('detail').scrollTop=0};
 for(const id of ['query','stage','coverage','scope'])$(id).oninput=()=>{tab='original';render();$('detail').scrollTop=0};
 $('reset').onclick=()=>{onlyDrafts=false;for(const id of ['query','stage','coverage','scope'])$(id).value='';render()};
-function referenceView(page){
- const entry=sitePages[page];
- const title=page===null?'Drafting guide':entry?'DGFA · Page '+page:'Page unavailable';
+function referenceView(page,walkthrough=false){
+ const entry=sitePages?.[page];
+ const title=walkthrough?'How to review a proposed biography':page===null?'Drafting guide':entry?'DGFA · Page '+page:'Page unavailable';
  document.title=title+' · Acadia';
  document.querySelector('header').innerHTML='<div><h1>'+h(title)+'</h1><small>Acadians Project · Biography review</small></div><a href="index.html#proposals">With proposals</a>';
  document.querySelector('nav').remove();
  const article=document.createElement('article');
  article.className='reference';
  document.querySelector('main').replaceWith(article);
- if(page===null){
+ if(walkthrough){
+  const drafts=rows.filter(r=>r.proposal);
+  const example=drafts.find(r=>r.key==='Beaulieu-943');
+  article.classList.add('walkthrough');
+  article.innerHTML=`
+   <ol>
+    <li><strong>Click <a href="index.html#proposals">With proposals (${drafts.length})</a></strong> at the top left of the helper. This narrows the list from ${rows.length} profiles to the ${drafts.length} with suggested biographies. If you already see just those names, choose one.</li>
+    <li><strong>Choose a name on the left.</strong> The suggested biography opens on the right, or below the list on a small screen.
+     ${example?'<p>Try <a href="index.html?proposals#'+h(example.id)+'">Hélène Beaulieu (Beaulieu-943)</a>. Her <b>Research Notes</b> explain why the draft uses 15 May 1746 for her birth. The parish entry gives that date for both her birth and emergency baptism. Marcel Walter Landry gives 13 May.</p>':''}</li>
+    <li><strong>Compare the versions.</strong> <b>WikiTree snapshot</b> shows the biography saved on ${new Date(asof.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}. Switch back with <b>Suggested biography</b>. Choose <b>Open WikiTree</b> to check for more recent edits.</li>
+    <li><strong>Read the records.</strong> Click a numbered reference to jump to its source. Use ↑ to return to the passage. If a source appears twice, ↑1 and ↑2 take you to the first and second uses.
+     <p>Choose <b>FR</b> for the original excerpts, <b>EN</b> for English translations of the French excerpts, or <b>FR + EN</b> to compare them. Existing English summaries stay in English.</p></li>
+    <li><strong>Expand Research and validation report</strong> to see what was checked, what the records showed and what remains uncertain. The FSP count covers Acadians Project free-space pages cited in the draft. The search covered additional pages.</li>
+    <li><strong>Open Checks before editing</strong> for questions a reviewer should confirm before updating WikiTree. Under <b>Research leads</b>, follow linked DGFA page numbers to transcriptions or BMS links to parish records. <b>No direct link</b> means those indexes had no match for the WikiTree ID. Other evidence may still be available.</li>
+   </ol>
+   <section class="feedback"><h2>What to send me</h2>
+    <p>I’d appreciate feedback on the wording, translations, sources and how the drafts handle conflicting evidence. Please send me the <b>WikiTree ID</b>, the <b>passage or reference</b> and your suggested change. There’s no need to edit WikiTree.</p>
+    <p><b>Mark reviewed</b> saves your progress in this browser only. I won’t see that status or receive feedback through the helper.</p></section>
+   <h2>To check the WikiTree text</h2>
+   <p><b>Show WikiTree markup</b> reveals the full draft, including categories and templates omitted from the reading copy. <b>Copy proposal</b> copies it in your selected record language. Nothing in the helper changes WikiTree.</p>
+   <p><a href="index.html#proposals">Open the proposed biographies →</a></p>`;
+ }else if(page===null){
   article.innerHTML=`
    <h2>Review a proposed biography</h2>
    <p>Click <a href="index.html#proposals">With proposals</a> and choose a name. Compare <b>Suggested biography</b> with <b>WikiTree snapshot</b>. Use <b>Open WikiTree</b> to check for newer edits.</p>
@@ -268,7 +298,9 @@ function referenceView(page){
  }
 }
 const params=new URLSearchParams(location.search);
-if(sitePages && (params.has('dgfa')||params.has('guide'))){
+if(params.has('review')){
+ referenceView(null,true);
+}else if(sitePages && (params.has('dgfa')||params.has('guide'))){
  const number=params.get('dgfa');
  referenceView(number===null||Object.hasOwn(sitePages,number)?number:'');
 }else{
