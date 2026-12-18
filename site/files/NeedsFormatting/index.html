@@ -6,8 +6,8 @@
 <title>Formatting review · Acadia biography review</title>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#1b302e;--teal:#075f59;--pine:#123c38;--muted:#546863;--paper:#fffefa;--sand:#f7f5ef;--gold:#e6bf85;--rust:#8c4826;--line:#dce2da;--wash:#e5f0ea}
-html{scroll-padding-top:82px}
+:root{--wiki-font:Arial,Helvetica,sans-serif;--ink:#1b302e;--teal:#075f59;--pine:#123c38;--muted:#546863;--paper:#fffefa;--sand:#f7f5ef;--gold:#e6bf85;--rust:#8c4826;--line:#dce2da;--wash:#e5f0ea}
+html{scroll-padding-top:94px}
 body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.52 system-ui,sans-serif}
 a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
 a:hover{color:var(--rust)}
@@ -22,7 +22,7 @@ button.primary:hover,button[aria-pressed=true]:hover{background:#0d403a}
 [hidden],.examples .queue-only,.formatting .examples-only{display:none!important}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:Georgia,serif;line-height:1.15;font-weight:normal}
-h1{font-size:clamp(34px,3.7vw,48px);letter-spacing:-.8px;margin:5px 0 7px}
+h1{font-size:clamp(29px,3.1vw,39px);letter-spacing:-.8px;margin:5px 0 7px}
 h2{font-size:28px}h3{font-size:23px}
 small,.muted{font:13px/1.5 system-ui;color:var(--muted)}
 .eyebrow{display:block;text-transform:uppercase;color:var(--rust);font:700 12px/1.4 system-ui;letter-spacing:1.45px}
@@ -42,7 +42,7 @@ aside{position:sticky;top:16px;min-width:0}
 #rail>summary{display:none}
 #rail-content{display:flex;flex-direction:column;max-height:calc(100dvh - 124px)}
 .railtitle{margin-bottom:14px}
-.railtitle h2{font-size:27px;margin:0 0 5px}
+.railtitle h2{font-size:23px;margin:0 0 5px}
 .railtitle p{color:var(--muted);font-size:14px}
 .tools{display:grid;gap:10px;margin-bottom:9px}
 .switch{gap:3px;background:#e8ede8;border-radius:8px;padding:4px;flex-wrap:nowrap}
@@ -58,23 +58,29 @@ input{width:100%;font-size:14px}
 #count{font-size:13px;color:var(--muted);padding:7px 0}
 #reset{border:none;background:transparent;text-decoration:underline;text-underline-offset:3px;color:var(--teal);padding:4px;font-size:13px}
 #people{min-height:0;overflow:auto;scrollbar-width:thin}
-.person{display:block;text-align:left;color:var(--ink);background:transparent;width:100%;border:0;border-radius:0;border-left:4px solid transparent;padding:13px 14px}
+.person{display:block;text-align:left;color:var(--ink);background:transparent;width:100%;border:0;border-radius:0;border-left:4px solid transparent;padding:10px 12px}
 .person[aria-current=true]{background:#deeee7;border-color:#126457}
 .person:hover{background:#eaf0e9}
-.person strong{display:block;font:normal 21px/1.24 Georgia,serif;overflow-wrap:anywhere}
+.person strong{display:block;font:normal 18px/1.24 Georgia,serif;overflow-wrap:anywhere}
 .person[aria-current=true] strong{color:#064f48}
-.person small{display:block;margin-top:4px;font-size:13px;overflow-wrap:anywhere}
+.person small{display:block;margin-top:3px;font-size:12px;overflow-wrap:anywhere}
 .person .ready{font-weight:600;color:var(--teal)}
-.examples .person{padding:15px}
+.examples .person{padding:12px}
 .railhelp{font-size:13px;color:var(--muted);margin-top:22px;max-width:33ch}
 #detail,.reference{min-width:0;background:var(--paper);padding:clamp(20px,3.2vw,46px) clamp(22px,5vw,76px);overflow-wrap:anywhere}
 #detail{padding-top:clamp(22px,2.7vw,37px)}
-.identity{font-size:14px;color:var(--muted)}
+.identity{font-size:13px;color:var(--muted)}
 .identity b{color:var(--ink);font-weight:600}
 #progress{padding:5px 11px;font-size:13px;color:var(--teal)}
 .views{background:var(--paper);position:sticky;top:0;z-index:3;padding:14px 0 10px;gap:8px;margin:5px 0 0}
 .live{font-size:14px;font-weight:600;white-space:nowrap}
 #original[aria-pressed=true]{background:#815131}
+.views .switch{align-items:stretch}
+.views .switch button{font-size:13px;padding:6px 10px;line-height:1.3}
+#original small{display:block;font:normal 11px/1.3 system-ui;color:inherit;margin-top:1px}
+.standards{background:#f5f1e6;padding:12px 16px;border-radius:5px;margin:16px 0}
+.standards summary{color:var(--teal)}
+.standards ul{padding-left:20px;margin-bottom:0}
 #body{margin-top:8px}
 .actions{gap:9px 14px;font:14px/1.5 system-ui;margin:8px 0 12px}
 .actions .muted{margin-left:auto}
@@ -86,9 +92,9 @@ input{width:100%;font-size:14px}
 .caption strong{color:inherit}
 .caption.saved{background:#f7efdd;color:#6e4626;padding:12px 15px}
 summary{font-weight:600;cursor:pointer}
-.raw,.review,.report,.leads{font:14px/1.55 system-ui}
+.raw,.review,.report,.leads{font:13px/1.55 system-ui}
 .raw{margin:12px 0;color:#184d47}
-textarea,pre{background:#fff;display:block;width:100%;margin:10px 0;color:var(--ink);border:1px solid #c4d3cb;border-radius:4px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 Consolas,monospace;tab-size:4}
+textarea,pre{background:#fff;display:block;width:100%;margin:10px 0;color:var(--ink);border:1px solid #c4d3cb;border-radius:4px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 Consolas,"Liberation Mono",monospace;tab-size:4}
 textarea{min-height:270px;height:36vh;resize:vertical}
 pre{background:transparent;border:0;padding:5px 0}
 textarea:focus{outline-color:var(--teal)}
@@ -99,24 +105,25 @@ textarea:focus{outline-color:var(--teal)}
 .leads a{padding:2px 0;font-weight:600}
 .review p{margin:6px 0 10px}
 .plain{white-space:pre-line}
-.cats{display:flex;flex-wrap:wrap;align-items:baseline;font:13px/1.55 system-ui;gap:6px 15px;margin:17px 0 23px}
+.cats{display:flex;flex-wrap:wrap;align-items:baseline;font:13px/1.55 var(--wiki-font);gap:6px 15px;margin:17px 0 23px}
 .cats .eyebrow{font-size:11px}
 .cats a{text-decoration:none;border-bottom:1px solid #9dbfb7}
-.reading{font:18px/1.62 Georgia,serif;color:var(--ink)}
-.reading p{margin:1em 0}
-.reading h2,.reading h3{margin:32px 0 10px}
+.reading{font:15px/1.58 var(--wiki-font);color:var(--ink)}
+.reading p{margin:.85em 0}
+.reading h2,.reading h3{font:700 20px/1.3 var(--wiki-font);margin:24px 0 8px}
+.reading h3{font-size:17px}
 .reading .family{margin-bottom:0}
 .family+ol{padding-left:1.8em;margin-top:.3em}
 .reading sup{line-height:0;font:600 11px/0 system-ui}
 .reading sup a,.reading sup button{padding:0 2px;background:none;border:none;color:var(--teal);text-decoration:none;font:600 12px/1.45 system-ui;display:inline-block;min-width:18px;text-align:center;scroll-margin-top:28px}
 .reading sup a:hover,.reading sup button:hover{text-decoration:underline}
-.refs,.citations{font:14px/1.6 system-ui;padding-left:24px}
+.refs,.citations{font:13.5px/1.55 var(--wiki-font);padding-left:24px}
 .refs li,.citations li{padding:6px;margin-bottom:15px;scroll-margin-top:12px}
 .refs li::marker,.citations li::marker{color:#617a72}
 .reading .focus,.refs li:target,.reading sup a:target,.reading sup button.focus{background:#fff0c7}
 .backref{display:inline-block;padding:1px 4px;font:bold 15px/1.5 system-ui;text-decoration:none}
 .backref:hover,.backref:focus{background:#d8efe5}
-blockquote{margin:10px 0 0;padding:1px 0 1px 16px;border-left:2px solid #b2c9c1;color:#334c46;font:16px/1.55 Georgia,serif}
+blockquote{margin:10px 0 0;padding:1px 0 1px 16px;border-left:2px solid #b2c9c1;color:#334c46;font:14px/1.55 var(--wiki-font)}
 .end{margin-top:28px;font-size:14px}
 .tag{font-size:12px;color:var(--teal);background:var(--wash);border-radius:4px;padding:3px 7px;display:inline-block}
 .box{padding:12px;background:#f6f1e4;border-radius:5px;margin:10px 0}
@@ -136,9 +143,9 @@ blockquote{margin:10px 0 0;padding:1px 0 1px 16px;border-left:2px solid #b2c9c1;
  .report td:last-child{grid-column:1/-1}.report>summary small{display:block;margin-left:0}
 }
 .reference{margin:24px auto;max-width:870px;line-height:1.65}
-.reference h1{font-size:36px;margin-bottom:24px}
-.reference h2{font-size:23px;margin-top:1em}
-.reference pre{font:17px/1.65 Georgia,serif}
+.reference h1{font-size:31px;margin-bottom:24px}
+.reference h2{font-size:21px;margin-top:1em}
+.reference pre{font:14px/1.6 var(--wiki-font)}
 .reference .row{padding:9px 0}
 .walkthrough ol{padding-left:1.5em;margin:0}
 .walkthrough li{padding-left:.35em;margin-bottom:1em}
@@ -151,7 +158,7 @@ blockquote{margin:10px 0 0;padding:1px 0 1px 16px;border-left:2px solid #b2c9c1;
 @media(max-width:1050px){
  .mast>div{padding:15px 0;gap:10px}.brand{font-size:23px}.menu{gap:8px 15px}
  #detail{padding:24px}.views{padding-top:9px}.switch button{font-size:13px;padding:8px}
- .reading{font-size:17px}.actions .muted{margin-left:0}
+ .actions .muted{margin-left:0}
 }
 @media(max-width:880px){
  main{display:block;padding:12px 0 28px}
@@ -165,23 +172,23 @@ blockquote{margin:10px 0 0;padding:1px 0 1px 16px;border-left:2px solid #b2c9c1;
  .brand svg{width:28px}
  #detail{padding:22px clamp(15px,5vw,38px)}
  #people .person{padding:10px 12px}
- .person strong{font-size:19px}
+ .person strong{font-size:17px}
  .views{padding-bottom:9px}
- .reading{font-size:17px}
+
  .reference{padding:18px;margin:12px auto;width:94%}
 }
 @media(max-width:540px){
- html{scroll-padding-top:110px}.brand{font-size:22px}.menu{gap:0 14px}
- .views .switch{width:100%}.views .switch button{flex:1;font-size:clamp(11px,3.2vw,14px);white-space:normal;padding:8px 3px}
+ html{scroll-padding-top:142px}.brand{font-size:22px}.menu{gap:0 14px}
+ .views .switch{width:100%}.views .switch button{flex:1;font-size:12px;white-space:normal;min-width:0}
  .actions .muted{margin-left:0}
- .menu{display:grid;grid-template-columns:max-content 1fr;gap:0 24px}.menu a{width:fit-content;padding:4px 0}
+ .menu{display:flex;gap:2px 14px;font-size:12px}.menu a{width:fit-content;padding:4px 0}
  .views .record-lang{width:100%;justify-content:center;padding:2px}
  .views .record-lang button{padding:4px 11px;min-height:30px}
  .actions{gap:6px 14px}
  .identity{font-size:13px}
  #progress{font-size:12px;padding:4px 7px}
  .views{gap:5px}
- .views .switch button{padding:6px 3px}
+ .views .switch button{padding:6px 3px}#original{flex:1.3}
  #detail{padding-top:15px}
  .reading .citations li,.reading .refs li{scroll-margin-top:26px}
  .refs,.citations{padding-left:16px}.refs li,.citations li{padding:4px}
@@ -217,7 +224,6 @@ blockquote[lang=en] .lang-label{color:#865b21}
  <a id="examples" href="../AcadianBiographies.html">Four examples</a>
  <a id="formatting" href="index.html#proposals">Formatting review</a>
  <a id="help" href="index.html?review=1" target="_blank" rel="noopener">How to review</a>
- <a id="guide" href="index.html?guide=1" target="_blank" rel="noopener">Drafting guide</a>
  </nav>
 </div></header>
 <main>
@@ -365,7 +371,7 @@ function view(r){
  detail.innerHTML='<div class="row between"><span class="eyebrow">'+kind+'</span>'+
   '<button id="progress" title="Saved in this browser only">'+(r.proposal&&!r.stale?(r.done?'Undo review':'Mark reviewed'):(r.started?'Undo start':'Start research'))+'</button></div>'+
   '<h1>'+h(r.name)+'</h1><div class="identity row between"><p><b>'+h(r.key||r.id)+'</b> · WikiTree fields · '+h(r.years)+(r.place?' · '+h(r.place):'')+'</p>'+(r.url?link(r.url,'Open live WikiTree ↗','live'):'')+'</div>'+
-  '<div class="views row between">'+(r.proposal?'<div class="switch" role="group" aria-label="Biography version"><button id="draft" aria-pressed="'+draft+'">Suggested biography</button><button id="original" aria-pressed="'+!draft+'">WikiTree snapshot</button></div>':'<strong>WikiTree snapshot</strong>')+
+  '<div class="views row between">'+(r.proposal?'<div class="switch" role="group" aria-label="Biography version"><button id="draft" aria-pressed="'+draft+'">Suggested biography</button><button id="original" aria-pressed="'+!draft+'">Current WT profile markup<small>Saved '+savedDate+'</small></button></div>':'<strong>Current WT profile markup</strong>')+
   (draft?`<div class="record-lang" role="group" aria-label="Record excerpts">
  <span>Records</span>
  <button type="button" data-mode="fr" aria-pressed="true" title="Original excerpts">FR</button>
@@ -388,7 +394,7 @@ function view(r){
   r.done=!!data.proposal;r.started=data.started;render()
  };
  if(!draft){
-  $('body').innerHTML='<p class="caption saved"><strong>Saved WikiTree markup</strong> · '+savedDate+'. The live profile may have changed.'+(r.proposal?'':' No biography has been proposed yet.')+'</p>'+
+  $('body').innerHTML='<p class="caption saved"><strong>WikiTree markup saved on '+savedDate+'</strong>. Open live WikiTree to check for newer edits.'+(r.proposal?'':' No biography has been proposed yet.')+'</p>'+
    (!r.proposal?study(r):'')+'<pre id="snapshot"></pre>';
   $('snapshot').textContent=r.bio||'No public biography was available when this snapshot was saved.';
   return;
@@ -478,14 +484,14 @@ $('filterToggle').onclick=()=>{
 };
 for(const id of filters)$(id).oninput=()=>{render();saveLocation(false);window.scrollTo(0,0)};
 $('reset').onclick=()=>{for(const id of filters)$(id).value='';setList(false)};
-function referenceView(page,walkthrough=false){
+function referenceView(page){
  const entry=sitePages?.[page];
- const title=walkthrough?'How to review a proposed biography':page===null?'Drafting guide':entry?'DGFA · Page '+page:'Page unavailable';
+ const title=page===null?'How to review a proposed biography':entry?'DGFA · Page '+page:'Page unavailable';
  document.title=title+' · Acadia';
  const article=document.createElement('article');
  article.className='reference';
  document.querySelector('main').replaceWith(article);
- if(walkthrough){
+ if(page===null){
   const drafts=rows.filter(r=>r.proposal);
   const example=drafts.find(r=>r.key==='Beaulieu-943');
   article.classList.add('walkthrough');
@@ -494,31 +500,28 @@ function referenceView(page,walkthrough=false){
     <li><strong>Click <a href="index.html#proposals">With proposals (${drafts.length})</a></strong> at the top left of the helper. This narrows the list from ${rows.length} profiles to the ${drafts.length} with suggested biographies. If the list is already filtered, choose a name. On a phone, open <b>Choose a profile</b> first. Use <b>All</b> to search the full list.</li>
     <li><strong>Choose a name on the left.</strong> The proposal opens on the right, or below the list on a small screen. <b>Four examples</b> uses the same controls for four additional profiles. Its review notes are under <b>Checks before editing</b>.
      ${example?'<p>Try <a href="index.html?proposals#'+h(example.id)+'">Hélène Beaulieu (Beaulieu-943)</a>. Her <b>Research Notes</b> explain why the draft uses 15 May 1746 for her birth. The parish entry gives that date for both her birth and emergency baptism. Marcel Walter Landry gives 13 May.</p>':''}</li>
-    <li><strong>Compare the versions.</strong> <b>WikiTree snapshot</b> shows the original markup saved on ${new Date(asof.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}. The date appears on each saved copy. Switch back with <b>Suggested biography</b> to see the proposed categories and copy or download the draft. Choose <b>Open live WikiTree</b> to check for more recent edits.</li>
+    <li><strong>Compare the versions.</strong> <b>Current WT profile markup</b> shows the WikiTree text as it stood on the date printed on the button. Choose <b>Open live WikiTree</b> to check for newer edits. Switch back to <b>Suggested biography</b> to see the proposed categories and copy or download the draft.</li>
     <li><strong>Read the records.</strong> Click a numbered reference to jump to its source. Use ↑ to return to the passage. If a source appears twice, ↑1 and ↑2 take you to the first and second uses.
      <p>Choose <b>FR</b> for the original excerpts, <b>EN</b> for English translations of the French excerpts, or <b>FR + EN</b> to compare them. Existing English summaries stay in English.</p></li>
     <li><strong>Expand Research and validation report</strong> to see what was checked, what the records showed and what remains uncertain. The FSP count covers Acadians Project free-space pages cited in the draft. The search covered additional pages.</li>
-    <li><strong>Open Checks before editing</strong> for questions a reviewer should confirm before updating WikiTree. Under <b>Research leads</b>, follow linked DGFA page numbers to transcriptions or BMS links to parish records. <b>No direct link</b> means those indexes had no match for the WikiTree ID. Other evidence may still be available.</li>
+    <li><strong>Open Checks before editing</strong> for questions a reviewer should confirm before updating WikiTree. Under <b>Research leads</b>, follow linked DGFA page numbers to transcriptions or BMS links to parish records. Click the name above a transcription to return to the proposal. Unlinked page numbers refer to the printed book. <b>No direct link</b> means those indexes had no match for the WikiTree ID. Other evidence may still be available.</li>
    </ol>
    <section class="feedback"><h2>What to send me</h2>
     <p>I’d appreciate feedback on the wording, translations, sources and how the drafts handle conflicting evidence. Please send me the <b>WikiTree ID</b>, the <b>passage or reference</b> and your suggested change. There’s no need to edit WikiTree.</p>
     <p><b>Mark reviewed</b> saves your progress in this browser only. I won’t see that status or receive feedback through the helper.</p></section>
    <h2>To check the WikiTree text</h2>
    <p><b>WikiTree markup</b> reveals the full draft, including categories and templates. <b>Copy proposal</b> copies it in your selected record language. Nothing in the helper changes WikiTree.</p>
+   <details class="standards" id="standards">
+    <summary>Drafting guidelines</summary>
+    <ul>
+     <li>Check the full WikiTree ID, relatives, dates and places to distinguish people with the same name. Give original records priority. Compare translations with the originals and explain discrepancies in Research Notes.</li>
+     <li>Keep an Acadian woman’s own surname. A record may identify her as someone’s wife or widow.</li>
+     <li>List each child’s linked name and birth and death dates where known. Include birthplaces when the children of one couple were born in different places.</li>
+     <li>Cite records that identify the subject. Link relatives in the narrative and keep records about them alone on their profiles. Each DGFA excerpt must name the subject. Check source extracts and direct image links where available.</li>
+     <li>Check the proposed categories. Include <b>Acadia, Needs Profiles Created</b> when a documented parent, spouse or child lacks a WikiTree profile.</li>
+    </ul>
+   </details>
    <p><a href="index.html#proposals">Open the proposed biographies →</a></p>`;
- }else if(page===null){
-  article.innerHTML=`
-   <h2>Review a proposed biography</h2>
-   <p>Click <a href="index.html#proposals">With proposals</a> and choose a name. Compare <b>Suggested biography</b> with <b>WikiTree snapshot</b>. The snapshot is saved text. Use <b>Open live WikiTree</b> to check for newer edits.</p>
-   <p>Click a numbered reference to see its source. Use ↑ to return to the text. For repeated citations, ↑1 returns to the first use and ↑2 to the second. Under <b>Research leads</b>, linked DGFA page numbers open full transcriptions. Use the name above the transcription to return to the biography. Other page numbers are print references.</p>
-   <h2>Check the evidence</h2>
-   <p>Expand <b>Research and validation report</b> for the findings and remaining uncertainties. The free-space page count covers the pages cited in this draft. <b>Checks before editing</b> lists the items a reviewer still needs to confirm.</p>
-   <p>Check namesakes against the complete WikiTree ID, relatives, dates and places. Give original records priority. Keep uncertain dates qualified and explain conflicting sources in Research Notes.</p>
-   <h2>Check the format</h2>
-   <p>Children’s lists give linked names and birth and death dates. Places appear when the children of one couple were born in different localities. Cite a relative’s act here if it identifies the subject. Otherwise link the relatives in the narrative and keep their records with their profiles. Each DGFA excerpt must list the subject. Look for source extracts and direct image links in the references.</p>
-   <p>Choose FR for the original passages, EN for translations of the French passages or FR + EN for both. The setting applies to the reading copy and the WikiTree text. Compare translations with the original before editing. The snapshot and DGFA page transcriptions remain unchanged.</p>
-   <p><b>WikiTree markup</b> shows the proposal’s full source text, including the categories and templates. <b>Copy proposal</b> copies that markup. <b>Mark reviewed</b> saves progress in this browser only. The helper sends no changes to WikiTree.</p>
-   <p>When sharing feedback, include the WikiTree ID and the passage or source you’re commenting on.</p>`;
  }else if(entry){
   const families=rows.filter(r=>entry.keys.includes(r.key));
   const origin=families.find(r=>r.id===params.get('profile'));
@@ -541,8 +544,12 @@ function referenceView(page,walkthrough=false){
 if(!examples&&(params.has('review')||params.has('dgfa')||params.has('guide'))){
  const number=params.get('dgfa');
  const page=number===null||Object.hasOwn(sitePages||{},number)?number:'';
- if(!number)$(params.has('review')?'help':'guide').setAttribute('aria-current','page');
- referenceView(page,params.has('review'));
+ if(!number)$('help').setAttribute('aria-current','page');
+ referenceView(page);
+ if(params.has('guide')&&$('standards')){
+  $('standards').open=true;
+  $('standards').scrollIntoView({block:'start'});
+ }
 }else{
  $(examples?'examples':'formatting').setAttribute('aria-current','page');
  showLocation();
